@@ -477,3 +477,220 @@ register('feedback', el => {
     dispose() { K.dispose(); }
   };
 });
+
+// ---------- VISION CONE (dot product) ----------
+const visState = { fov: 90, range: 55 };
+$('#visFov').addEventListener('input', e => visState.fov = +e.target.value);
+$('#visRange').addEventListener('input', e => visState.range = +e.target.value);
+register('vision', el => {
+  const K = canvas2d(el), ctx = K.ctx, H = hud(el, 'r');
+  const P = { x: 0.72, y: 0.35, drag: false, user: false };
+  const walls = [[0.3, 0.68, 0.18, 0.05], [0.62, 0.55, 0.05, 0.25]];
+  K.c.style.touchAction = 'none';
+  const at = e => { const r = K.c.getBoundingClientRect(); P.x = Math.min(0.97, Math.max(0.03, (e.clientX - r.left) / r.width)); P.y = Math.min(0.95, Math.max(0.05, (e.clientY - r.top) / r.height)); };
+  K.c.addEventListener('pointerdown', e => { P.drag = P.user = true; at(e); K.c.setPointerCapture(e.pointerId); });
+  K.c.addEventListener('pointermove', e => P.drag && at(e));
+  K.c.addEventListener('pointerup', () => P.drag = false);
+  const segHit = (ax, ay, bx, by, r) => { // does segment a-b cross rect r (in px)?
+    for (let t = 0; t <= 1; t += 0.02) { const x = ax + (bx - ax) * t, y = ay + (by - ay) * t; if (x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]) return true; } return false;
+  };
+  return {
+    frame(dt, t) {
+      const W = K.w, Ht = K.h, gx = W * 0.32, gy = Ht * 0.45, face = Math.sin(t * 0.5) * 0.9;
+      if (!P.user) { P.x = 0.6 + Math.cos(t * 0.37) * 0.3; P.y = 0.45 + Math.sin(t * 0.53) * 0.35; }
+      const fx = Math.cos(face), fy = Math.sin(face);
+      const px = P.x * W, py = P.y * Ht, dx = px - gx, dy = py - gy, dist = Math.hypot(dx, dy), nx = dx / dist, ny = dy / dist;
+      const dot = fx * nx + fy * ny, cut = Math.cos(visState.fov / 2 * Math.PI / 180), rangePx = visState.range / 100 * Math.min(W, Ht) * 1.4;
+      const wr = walls.map(w => [w[0] * W, w[1] * Ht, w[2] * W, w[3] * Ht]);
+      const blocked = wr.some(r => segHit(gx, gy, px, py, r));
+      const inCone = dot > cut, inRange = dist < rangePx, seen = inCone && inRange && !blocked;
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, Ht);
+      // cone
+      const half = visState.fov / 2 * Math.PI / 180;
+      ctx.fillStyle = seen ? '#ff6c4f30' : '#6fd6c81c'; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.arc(gx, gy, rangePx, face - half, face + half); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = seen ? C.coral : '#6fd6c866'; ctx.stroke();
+      wr.forEach(r => { ctx.fillStyle = '#f2ead9'; ctx.fillRect(...r); });
+      // facing vector and direction to player
+      ctx.lineWidth = 3; ctx.strokeStyle = C.aqua; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + fx * 60, gy + fy * 60); ctx.stroke();
+      ctx.strokeStyle = blocked ? '#5d7775' : C.sun; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(px, py); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+      // guard and player
+      ctx.fillStyle = C.aqua; ctx.beginPath(); ctx.arc(gx, gy, 14, 0, 7); ctx.fill(); ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(gx + fx * 6, gy + fy * 6, 4, 0, 7); ctx.fill();
+      ctx.fillStyle = C.coral; ctx.beginPath(); ctx.arc(px, py, 12, 0, 7); ctx.fill();
+      if (seen) { ctx.fillStyle = C.coral; ctx.font = font(22, 800); ctx.fillText('!', gx - 4, gy - 22); }
+      ctx.fillStyle = C.mute; ctx.font = font(12); ctx.fillText('Guard', gx - 16, gy + 30);
+      H.textContent = `dot(facing, to player) = ${dot.toFixed(2)}\ncut-off for ${visState.fov}° view = ${cut.toFixed(2)}\n${inCone ? 'in cone' : 'outside cone'} · ${inRange ? 'in range' : 'too far'} · ${blocked ? 'wall in the way' : 'clear line'}\n${seen ? 'SEEN' : 'not seen'}`;
+    },
+    dispose() { K.dispose(); }
+  };
+});
+
+// ---------- A* PATHFINDING ----------
+const asState = { mode: 'astar', v: 0 };
+seg('#asMode', d => { asState.mode = d.m; asState.v++; });
+$('#asNew').addEventListener('click', () => { asState.v++; asState.newMap = true; });
+register('astar', el => {
+  const K = canvas2d(el), ctx = K.ctx, H = hud(el);
+  const GW = 26, GH = 15; let walls, start = [2, 7], goal = [23, 7];
+  const reachable = () => { const seen = new Set([start + '']), q = [start]; while (q.length) { const [x, y] = q.shift(); if (x === goal[0] && y === goal[1]) return true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || walls[ny * GW + nx] || seen.has(k)) continue; seen.add(k); q.push([nx, ny]); } } return false; };
+  const newMap = () => { for (let tries = 0; tries < 50; tries++) { walls = new Uint8Array(GW * GH); for (let i = 0; i < GW * GH; i++) walls[i] = Math.random() < 0.22 ? 1 : 0; for (let y = 3; y < 12; y++) walls[y * GW + 12] = 1; walls[start[1] * GW + start[0]] = walls[goal[1] * GW + goal[0]] = 0; if (reachable()) return; } };
+  newMap();
+  let run = null, built = -1;
+  const begin = () => { run = { open: [[...start, 0, 0]], g: new Map([[start + '', 0]]), came: new Map(), closed: new Set(), done: false, path: null, steps: 0 }; built = asState.v; };
+  const h = (x, y) => Math.abs(x - goal[0]) + Math.abs(y - goal[1]);
+  const step = () => {
+    const r = run; if (r.done) return;
+    if (!r.open.length) { r.done = true; return; }
+    let bi = 0; for (let i = 1; i < r.open.length; i++) if (r.open[i][3] < r.open[bi][3]) bi = i;
+    const [x, y] = r.open.splice(bi, 1)[0]; const k = x + ',' + y; if (r.closed.has(k)) return; r.closed.add(k); r.steps++;
+    if (x === goal[0] && y === goal[1]) { r.done = true; const p = []; let c = k; while (c) { p.push(c.split(',').map(Number)); c = r.came.get(c); } r.path = p; return; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || walls[ny * GW + nx]) continue;
+      const nk = nx + ',' + ny, ng = r.g.get(k) + 1; if (r.g.has(nk) && r.g.get(nk) <= ng) continue;
+      r.g.set(nk, ng); r.came.set(nk, k); r.open.push([nx, ny, ng, asState.mode === 'astar' ? ng + h(nx, ny) * 1.001 : ng]);
+    }
+  };
+  const tap = e => { const r = K.c.getBoundingClientRect(), cs = Math.min(K.w / GW, K.h / GH), ox = (K.w - cs * GW) / 2, oy = (K.h - cs * GH) / 2; const x = Math.floor((e.clientX - r.left - ox) / cs), y = Math.floor((e.clientY - r.top - oy) / cs); if (x < 0 || y < 0 || x >= GW || y >= GH) return; if ((x === start[0] && y === start[1]) || (x === goal[0] && y === goal[1])) return; walls[y * GW + x] ^= 1; asState.v++; };
+  K.c.addEventListener('pointerdown', tap);
+  let acc = 0, hold = 0;
+  return {
+    frame(dt) {
+      if (asState.newMap) { asState.newMap = false; newMap(); }
+      if (built !== asState.v) begin();
+      acc += dt; while (acc > 0.012) { acc -= 0.012; if (!run.done) step(); else { hold += 0.012; } }
+      if (hold > 3) { hold = 0; begin(); }
+      const W = K.w, Ht = K.h, cs = Math.min(W / GW, Ht / GH), ox = (W - cs * GW) / 2, oy = (Ht - cs * GH) / 2;
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, Ht);
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+        const k = x + ',' + y; ctx.fillStyle = walls[y * GW + x] ? '#f2ead9' : run.closed.has(k) ? '#2f8c82' : run.g.has(k) ? '#1d5a55' : '#0f2d31';
+        ctx.fillRect(ox + x * cs + 1, oy + y * cs + 1, cs - 2, cs - 2);
+      }
+      if (run.path) { ctx.strokeStyle = C.coral; ctx.lineWidth = Math.max(3, cs * 0.3); ctx.lineJoin = 'round'; ctx.beginPath(); run.path.forEach(([x, y], i) => { const X = ox + x * cs + cs / 2, Y = oy + y * cs + cs / 2; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.stroke(); ctx.lineWidth = 1; }
+      [[start, C.aqua, 'S'], [goal, C.sun, 'G']].forEach(([p, c, l]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ox + p[0] * cs + cs / 2, oy + p[1] * cs + cs / 2, cs * 0.38, 0, 7); ctx.fill(); ctx.fillStyle = C.bg; ctx.font = font(Math.max(10, cs * 0.45), 800); ctx.textAlign = 'center'; ctx.fillText(l, ox + p[0] * cs + cs / 2, oy + p[1] * cs + cs * 0.66); ctx.textAlign = 'left'; });
+      H.textContent = `${asState.mode === 'astar' ? 'A*' : 'Blind search'}: explored ${run.steps} cells` + (run.done ? (run.path ? `\nPath: ${run.path.length - 1} steps` : '\nNo path: walled off') : '');
+    },
+    dispose() { K.c.removeEventListener('pointerdown', tap); K.dispose(); }
+  };
+});
+
+// ---------- NETCODE ----------
+const netState = { ping: 160, pred: true, interp: true };
+$('#netPing').addEventListener('input', e => netState.ping = +e.target.value);
+netState.pred = toggle('#netPred', v => netState.pred = v);
+netState.interp = toggle('#netInterp', v => netState.interp = v);
+register('netcode', el => {
+  const K = canvas2d(el), ctx = K.ctx, H = hud(el); H.style.top = 'auto'; H.style.bottom = '10px';
+  let T = 0, server = 0.5, local = 0.5, lastTick = 0; const inputs = [], snaps = [];
+  const want = t => 0.5 + Math.sin(t * 1.3) * 0.32 + Math.sin(t * 3.1) * 0.06; // where the player's thumb is steering
+  return {
+    frame(dt) {
+      T += dt; const half = netState.ping / 2000;
+      inputs.push({ t: T, x: want(T) });
+      while (inputs.length && inputs[0].t <= T - half) server = inputs.shift().x; // server applies input after half the ping
+      if (T - lastTick >= 0.1) { lastTick = T; snaps.push({ sent: T, arrive: T + half, x: server }); } // 10 ticks per second
+      const got = snaps.filter(s => s.arrive <= T);
+      while (snaps.length > 60) snaps.shift();
+      const latest = got.length ? got[got.length - 1].x : 0.5;
+      local = netState.pred ? want(T) : latest;
+      let remote = latest;
+      if (netState.interp && got.length > 1) { const rt = T - half - 0.1; let a = got[0], b = got[got.length - 1]; for (let i = 0; i < got.length - 1; i++) if (got[i].sent <= rt && got[i + 1].sent >= rt) { a = got[i]; b = got[i + 1]; break; } const f = b.sent > a.sent ? Math.min(1, Math.max(0, (rt - a.sent) / (b.sent - a.sent))) : 1; remote = a.x + (b.x - a.x) * f; }
+      const W = K.w, Ht = K.h; ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, Ht);
+      const lanes = [['Your thumb (input right now)', want(T), C.sun], ['Server: the truth', server, C.ink], ['Your screen', local, C.coral], ["Another player's screen", remote, C.aqua]];
+      const lh = (Ht - 70) / 4;
+      lanes.forEach(([n, x, c], i) => {
+        const y = lh * i + lh * 0.62; ctx.fillStyle = i % 2 ? '#0c2427' : '#0f2d31'; ctx.fillRect(0, lh * i, W, lh);
+        ctx.fillStyle = C.mute; ctx.font = font(12); ctx.fillText(n, 12, lh * i + 18);
+        ctx.strokeStyle = '#21474a'; ctx.beginPath(); ctx.moveTo(W * 0.1, y); ctx.lineTo(W * 0.9, y); ctx.stroke();
+        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(W * (0.1 + x * 0.8), y, 10, 0, 7); ctx.fill();
+      });
+      H.textContent = `Ping ${netState.ping} ms · 10 updates/s\n${netState.pred ? 'You move instantly' : `You feel ${netState.ping} ms of input lag`}\n${netState.interp ? 'Others glide, drawn 100 ms in the past' : 'Others jump between updates'}`;
+    },
+    dispose() { K.dispose(); }
+  };
+});
+
+// ---------- COYOTE TIME ----------
+const coyState = { coy: false, reset: 0 };
+coyState.coy = toggle('#coyOn', v => coyState.coy = v);
+$('#coyReset').addEventListener('click', () => coyState.reset++);
+register('coyote', el => {
+  const K = canvas2d(el), ctx = K.ctx, H = hud(el, 'r');
+  const L1 = 0.5, L2 = 0.72, SPEED = 0.32, JUMP = -1.25, G = 3.2, COY = 0.1;
+  let st, ok = 0, fail = 0, seen = 0, msg = '', msgT = 0;
+  const reset = () => { st = { x: 0.06, y: 0, vy: 0, air: false, off: rnd(-0.15, 0.15), t: 0, leftAt: null, jumped: false, pressed: false, user: false, how: '', over: false }; };
+  reset();
+  const press = user => {
+    if (st.over || st.jumped) return; st.pressed = true; if (user) st.user = true;
+    const grounded = !st.air;
+    const coyote = coyState.coy && st.air && st.leftAt != null && st.t - st.leftAt <= COY;
+    if (grounded || coyote) { st.vy = JUMP; st.air = true; st.jumped = true; st.how = coyote ? 'coyote' : (st.x < L1 - 0.03 ? 'early' : 'clean'); }
+  };
+  const tap = () => press(true); K.c.addEventListener('pointerdown', tap);
+  return {
+    frame(dt) {
+      if (seen !== coyState.reset) { seen = coyState.reset; ok = fail = 0; }
+      const W = K.w, Ht = K.h, gy = 0.7;
+      if (!st.over) {
+        st.t += dt; st.x += SPEED * dt;
+        const edgeT = (L1 - 0.06) / SPEED;
+        if (!st.user && !st.pressed && st.t >= edgeT + st.off) press(false);
+        if (!st.air && st.x > L1) { st.air = true; st.leftAt = st.t; }
+        if (st.air) { st.vy += G * dt; st.y += st.vy * dt; }
+        if (st.air && st.vy > 0 && st.y >= 0 && (st.x >= L2 || st.x <= L1)) {
+          st.y = 0; st.vy = 0; st.air = false;
+          if (st.x >= L2) { st.over = true; ok++; msg = st.how === 'coyote' ? 'Saved by coyote time' : 'Clean jump'; msgT = 1.1; }
+        }
+        if (st.y > 0.35) { st.over = true; fail++; msg = !st.pressed ? 'Pressed too late: already falling' : st.how === 'early' ? 'Jumped too early' : 'Pressed just after leaving the edge'; msgT = 1.1; }
+      } else { msgT -= dt; if (msgT <= 0) reset(); }
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, Ht);
+      ctx.fillStyle = '#12363a'; ctx.fillRect(0, gy * Ht + 14, L1 * W, Ht); ctx.fillRect(L2 * W, gy * Ht + 14, W, Ht);
+      if (coyState.coy) { ctx.fillStyle = '#ffc85755'; ctx.fillRect(L1 * W, gy * Ht + 6, SPEED * COY * W, 8); ctx.fillStyle = C.sun; ctx.font = font(11); ctx.fillText('coyote window', L1 * W, gy * Ht + 2); }
+      const x = st.x * W, y = (gy + st.y) * Ht;
+      ctx.fillStyle = C.coral; rr(1, ctx, x - 13, y - 14, 26, 28, 7); ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(x + 4, y - 4, 3, 0, 7); ctx.fill();
+      if (msgT > 0) { ctx.fillStyle = msg.startsWith('Saved') || msg.startsWith('Clean') ? C.aqua : C.coral; ctx.font = font(16, 700); ctx.fillText(msg, 14, 28); }
+      const n = ok + fail; H.textContent = `Made it: ${ok} of ${n}${n ? ` (${Math.round(ok / n * 100)}%)` : ''}`;
+    },
+    dispose() { K.c.removeEventListener('pointerdown', tap); K.dispose(); }
+  };
+});
+
+// ---------- VIRTUAL JOYSTICK ----------
+const joyState = { dead: true, curve: true, float: true };
+joyState.dead = toggle('#joyDead', v => joyState.dead = v);
+joyState.curve = toggle('#joyCurve', v => joyState.curve = v);
+joyState.float = toggle('#joyFloat', v => joyState.float = v);
+register('joystick', el => {
+  const K = canvas2d(el), ctx = K.ctx, H = hud(el, 'r'); H.style.top = 'auto'; H.style.bottom = '10px';
+  const ch = { x: 0.7, y: 0.5, trail: [] }; const touch = { on: false, ox: 0, oy: 0, x: 0, y: 0 };
+  K.c.style.touchAction = 'none';
+  const pos = e => { const r = K.c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  K.c.addEventListener('pointerdown', e => { const [x, y] = pos(e); if (x > K.w * 0.5) return; touch.on = true; K.c.setPointerCapture(e.pointerId); if (joyState.float) { touch.ox = x; touch.oy = y; } else { touch.ox = K.w * 0.2; touch.oy = K.h * 0.62; } touch.x = x; touch.y = y; });
+  K.c.addEventListener('pointermove', e => { if (touch.on) [touch.x, touch.y] = pos(e); });
+  K.c.addEventListener('pointerup', () => touch.on = false);
+  return {
+    frame(dt, t) {
+      const W = K.w, Ht = K.h, R = Math.min(W, Ht) * 0.16;
+      let ox = touch.ox, oy = touch.oy, tx = touch.x, ty = touch.y;
+      if (!touch.on) { ox = W * 0.2; oy = Ht * 0.62; const a = t * 1.1, m = (Math.sin(t * 0.7) * 0.5 + 0.5) * 1.05; const tremble = 0.12; tx = ox + (Math.cos(a) * m + Math.sin(t * 9) * tremble * 0.3) * R; ty = oy + (Math.sin(a * 1.3) * m * 0.6 + Math.cos(t * 11) * tremble * 0.3) * R; }
+      let dx = (tx - ox) / R, dy = (ty - oy) / R; let mag = Math.hypot(dx, dy); if (mag > 1) { dx /= mag; dy /= mag; mag = 1; }
+      const dz = joyState.dead ? 0.15 : 0; let out = mag < dz ? 0 : (mag - dz) / (1 - dz); if (joyState.curve) out = out * out;
+      const vx = mag ? dx / mag * out : 0, vy = mag ? dy / mag * out : 0;
+      ch.x = Math.min(0.95, Math.max(0.55, ch.x + vx * dt * 0.35)); ch.y = Math.min(0.92, Math.max(0.08, ch.y + vy * dt * 0.5));
+      ch.trail.push([ch.x, ch.y]); if (ch.trail.length > 90) ch.trail.shift();
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, Ht);
+      ctx.fillStyle = '#0c2427'; ctx.fillRect(W * 0.5, 0, W * 0.5, Ht);
+      ctx.fillStyle = C.mute; ctx.font = font(12); ctx.fillText(touch.on ? 'your thumb' : 'simulated thumb (drag here)', 12, 22); ctx.fillText('character', W * 0.5 + 12, 22);
+      ctx.strokeStyle = '#6fd6c855'; ctx.beginPath(); ch.trail.forEach(([x, y], i) => i ? ctx.lineTo(x * W, y * Ht) : ctx.moveTo(x * W, y * Ht)); ctx.stroke();
+      ctx.fillStyle = C.coral; ctx.beginPath(); ctx.arc(ch.x * W, ch.y * Ht, 12, 0, 7); ctx.fill();
+      // stick
+      ctx.fillStyle = '#ffffff10'; ctx.beginPath(); ctx.arc(ox, oy, R, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffffff30'; ctx.stroke();
+      if (dz) { ctx.fillStyle = '#ffc85726'; ctx.beginPath(); ctx.arc(ox, oy, R * dz, 0, 7); ctx.fill(); }
+      ctx.fillStyle = out > 0 ? C.aqua : '#5d7775'; ctx.beginPath(); ctx.arc(ox + dx * R, oy + dy * R, R * 0.38, 0, 7); ctx.fill();
+      // response curve inset
+      const bx = W * 0.5 - 92, by = Ht - 82, bw = 76, bh = 66; ctx.fillStyle = '#0c2427'; ctx.fillRect(bx - 6, by - 8, bw + 12, bh + 16);
+      ctx.strokeStyle = C.sun; ctx.beginPath(); for (let i = 0; i <= 40; i++) { const m = i / 40; let o = m < dz ? 0 : (m - dz) / (1 - dz); if (joyState.curve) o *= o; const X = bx + m * bw, Y = by + bh - o * bh; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.stroke();
+      ctx.fillStyle = C.coral; ctx.beginPath(); ctx.arc(bx + mag * bw, by + bh - out * bh, 3.5, 0, 7); ctx.fill();
+      H.textContent = `Push ${Math.round(mag * 100)}% → speed ${Math.round(out * 100)}%`;
+    },
+    dispose() { K.dispose(); }
+  };
+});

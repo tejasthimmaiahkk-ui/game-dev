@@ -159,7 +159,7 @@ const pipeState = { i: 0 };
 {
   const segEl = $('#pipeSeg'); segEl.innerHTML = PIPE.map((p, i) => `<button data-i="${i}"${i ? '' : ' class="on"'}>${i + 1}. ${p[0]}</button>`).join('');
   const info = () => { const p = PIPE[pipeState.i]; $('#pipeInfo').innerHTML = `<h4>${pipeState.i + 1}. ${p[1]}</h4><p>${p[2]}</p>`; };
-  seg('#pipeSeg', d => { pipeState.i = +d.i; info(); }); info();
+  seg('#pipeSeg', d => { pipeState.i = +d.i; info(); const st = document.querySelector('[data-demo=pipeline]'); st.classList.remove('swap'); void st.offsetWidth; st.classList.add('swap'); }); info();
 }
 register('pipeline', el => {
   const S = stage(el, { pos: [0, 0.3, 3.6], target: [0, 0, 0], orbit: true, fov: 38 });
@@ -478,5 +478,101 @@ register('fsm', el => {
     ready,
     frame(dt) { R && R.mixer.update(dt); if (flash > 0) { flash -= dt; svg.style.filter = flash > 0 ? 'drop-shadow(0 0 6px #ff6c4f)' : ''; } S.render(); },
     dispose() { fsmBus.send = null; svg.remove(); S.dispose(); }
+  };
+}, { heavy: true });
+
+// ---------- MATERIALS: baked detail ----------
+const detState = { mode: 'baked', wire: false };
+seg('#detMode', d => detState.mode = d.m);
+detState.wire = toggle('#detWire', v => detState.wire = v);
+function hash3(x, y, z) { let h = (x * 374761393 + y * 668265263 + z * 1274126177) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function vnoise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const L = (a, b, t) => a + (b - a) * t, h = (i, j, k) => hash3(xi + i, yi + j, zi + k);
+  return L(L(L(h(0, 0, 0), h(1, 0, 0), u), L(h(0, 1, 0), h(1, 1, 0), u), v), L(L(h(0, 0, 1), h(1, 0, 1), u), L(h(0, 1, 1), h(1, 1, 1), u), v), w) * 2 - 1;
+}
+function fbm(x, y, z, oct, f) { let s = 0, a = 0.5; for (let i = 0; i < oct; i++) { s += a * vnoise(x * f, y * f, z * f); f *= 2.03; a *= 0.5; } return s; }
+const lowH = (x, y, z) => 0.2 * fbm(x, y, z, 2, 1.5);
+const highH = (x, y, z) => 0.075 * fbm(x + 7.1, y + 3.3, z + 1.7, 5, 6) + 0.025 * Math.abs(fbm(x, y, z, 3, 22));
+function rock(ws, hs, withHigh) {
+  const g = new THREE.SphereGeometry(1, ws, hs); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const r = 1 + lowH(x, y, z) + (withHigh ? highH(x, y, z) : 0); p.setXYZ(i, x * r, y * r * 0.8, z * r); }
+  g.computeVertexNormals(); return g;
+}
+function bakeHeight(W, H) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); const img = x.createImageData(W, H);
+  for (let j = 0; j < H; j++) { const th = (j + 0.5) / H * Math.PI, st = Math.sin(th), ct = Math.cos(th);
+    for (let i = 0; i < W; i++) { const ph = (i + 0.5) / W * Math.PI * 2; const px = -Math.cos(ph) * st, pz = Math.sin(ph) * st;
+      const v = Math.max(0, Math.min(255, 128 + highH(px, ct, pz) * 1400)) | 0; const k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = v; img.data[k + 3] = 255; } }
+  x.putImageData(img, 0, 0); return c;
+}
+register('detail', el => {
+  const S = stage(el, { pos: [0, 0.5, 3.4], target: [0, 0, 0], orbit: true, fov: 38, lights: false });
+  const H = hud(el);
+  S.scene.add(new THREE.HemisphereLight(0xcfeee8, 0x1a2624, 0.5));
+  const key = new THREE.DirectionalLight(0xfff1dc, 3.2); key.position.set(-3, 1.2, 2); S.scene.add(key);
+  const rim = new THREE.DirectionalLight(0x6fd6c8, 1.2); rim.position.set(3, 2, -3); S.scene.add(rim);
+  const group = new THREE.Group(); S.scene.add(group);
+  let meshes = null;
+  const ready = new Promise(res => setTimeout(res, 30)).then(() => {
+    const hi = rock(300, 150, true), lo = rock(26, 13, false);
+    const tex = new THREE.CanvasTexture(bakeHeight(768, 384)); tex.wrapS = THREE.RepeatWrapping;
+    const base = { color: 0xbfb29d, roughness: 0.85 };
+    const wire = new THREE.MeshBasicMaterial({ color: COL.aqua, wireframe: true });
+    meshes = {
+      high: new THREE.Mesh(hi, new THREE.MeshStandardMaterial(base)),
+      low: new THREE.Mesh(lo, new THREE.MeshStandardMaterial(base)),
+      baked: new THREE.Mesh(lo, new THREE.MeshStandardMaterial({ ...base, bumpMap: tex, bumpScale: 6 })),
+      wire
+    };
+    ['high', 'low', 'baked'].forEach(k => group.add(meshes[k]));
+  });
+  return {
+    ready,
+    frame(dt) {
+      if (!meshes) return; group.rotation.y += dt * 0.25;
+      for (const k of ['high', 'low', 'baked']) { meshes[k].visible = k === detState.mode; meshes[k].material.wireframe = detState.wire; }
+      const g = meshes[detState.mode].geometry;
+      H.textContent = `${Math.round(tris(g)).toLocaleString()} triangles${detState.mode === 'baked' ? '\n+ one 768×384 detail texture' : ''}`;
+      S.render();
+    },
+    dispose() { S.dispose(); }
+  };
+}, { heavy: true });
+
+// ---------- SHADOWS ----------
+const shState = { size: 512, soft: false, move: true, v: 0 };
+$('#shSize').addEventListener('input', e => { shState.size = 2 ** +e.target.value; shState.v++; });
+shState.soft = toggle('#shSoft', v => { shState.soft = v; shState.v++; });
+shState.move = toggle('#shMove', v => shState.move = v);
+register('shadows', el => {
+  const S = stage(el, { pos: [5.5, 4.2, 6.5], target: [0, 0.8, 0], orbit: true, fov: 40, lights: false });
+  const H = hud(el);
+  S.renderer.shadowMap.enabled = true;
+  S.scene.add(new THREE.HemisphereLight(0xcfeee8, 0x20302c, 1.1));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.8); sun.castShadow = true; S.scene.add(sun); S.scene.add(sun.target);
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -9; sc.right = sc.top = 9; sc.near = 0.5; sc.far = 40; sun.shadow.bias = -0.0008;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshStandardMaterial({ color: 0x163a3d, roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.scene.add(floor);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe6dccb, roughness: 0.8 });
+  [[-2.6, -1.2, 0.35, 2.6], [2.4, -1.8, 0.3, 1.8], [-1.6, 2.2, 0.25, 3.2], [2.8, 1.6, 0.45, 1.2]].forEach(([x, z, r, h]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat); m.position.set(x, h / 2, z); m.castShadow = m.receiveShadow = true; S.scene.add(m); });
+  const fence = new THREE.Group(); for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), mat); b.position.set(-2 + i * 0.5, 0.55, -3.4); b.castShadow = true; fence.add(b); } const rail = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.08, 0.08), mat); rail.position.set(0, 0.9, -3.4); rail.castShadow = true; fence.add(rail); S.scene.add(fence);
+  let R = null, built = -1, ang = 0.8;
+  const ready = robot(1.8).then(r => { R = r; S.scene.add(r.model); r.act('Idle').play(); });
+  return {
+    ready,
+    frame(dt) {
+      if (built !== shState.v) {
+        sun.shadow.mapSize.set(shState.size, shState.size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+        S.renderer.shadowMap.type = shState.soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap; sun.shadow.radius = shState.soft ? 3 : 1;
+        S.scene.traverse(n => { if (n.material) n.material.needsUpdate = true; }); built = shState.v;
+      }
+      if (shState.move) ang += dt * 0.3;
+      sun.position.set(Math.cos(ang) * 8, 7, Math.sin(ang) * 8);
+      R && R.mixer.update(dt); S.render();
+      const mb = shState.size * shState.size * 4 / 1048576;
+      H.textContent = `Shadow map ${shState.size}×${shState.size}\n${mb < 1 ? (mb * 1024).toFixed(0) + ' KB' : mb.toFixed(1) + ' MB'} of depth, redrawn every frame`;
+    },
+    dispose() { S.dispose(); }
   };
 }, { heavy: true });

@@ -168,5 +168,94 @@ const LAYERS = [
   $$('section.part').forEach(s => io.observe(s));
 }
 
+
+// ---------- Godot scene tree ----------
+{
+  const T = [
+    [0, 'Arena', 'Node3D', 'The level scene. Its children are the world. Saved as arena.tscn and loaded when a match starts.'],
+    [1, 'Environment', 'WorldEnvironment', 'Sky, fog, tone mapping and glow for the whole scene. Post effects live here, so mobile cost does too.'],
+    [1, 'Sun', 'DirectionalLight3D', 'One shadow-casting sun. Shadow distance and cascade count are the big mobile settings.'],
+    [1, 'Level', 'Node3D (instanced .glb)', 'The imported Blender scene. Objects named -colonly became colliders, -navmesh became navigation.'],
+    [2, 'NavigationRegion3D', 'NavigationRegion3D', 'Holds the baked navigation mesh that enemies path across.'],
+    [2, 'Debris', 'MultiMeshInstance3D', 'Hundreds of rocks drawn in one call: GPU instancing.'],
+    [1, 'Player', 'CharacterBody3D (scene)', 'An instanced player.tscn. Moved by code, collides with a capsule. Emits signals like died and health_changed.'],
+    [2, 'CollisionShape3D', 'CollisionShape3D', 'A capsule. Simple shapes keep physics fast.'],
+    [2, 'Model', 'Node3D', 'The imported character with its Skeleton3D and meshes.'],
+    [2, 'AnimationTree', 'AnimationTree', 'Blends Idle, Run and Shoot clips and runs the animation state machine.'],
+    [2, 'Health', 'Node (component)', 'A reusable HealthComponent script. Drop it on players, enemies or barrels: the component pattern.'],
+    [2, 'SpringArm3D', 'SpringArm3D', 'Holds the camera behind the player and pulls it in when a wall gets in the way.'],
+    [3, 'Camera3D', 'Camera3D', 'The view. Its field of view and smoothing are part of game feel.'],
+    [1, 'Enemies', 'Node3D (group "enemies")', 'Spawned enemy scenes, reused from a pool. The group lets any script find all enemies at once.'],
+    [1, 'HUD', 'CanvasLayer', 'UI drawn on top of the 3D view: joystick, fire button, health. Uses anchors and the safe area.'],
+    [0, 'GameState', 'Autoload', 'Loaded once for the whole game, outside any level: score, settings, save and load. Use autoloads sparingly.'],
+    [0, 'weapon_rifle.tres', 'Resource', 'A data file with damage, fire rate and magazine size. Many weapons share one script and differ only in data: the type object pattern.']
+  ];
+  const root = $('#sceneTree'), info = $('#treeInfo');
+  root.innerHTML = T.map(([d, n, t], i) => `<button data-i="${i}" style="padding-left:${8 + d * 18}px">${d ? '└ ' : ''}${n} <i>${t}</i></button>`).join('');
+  const show = i => { const [, n, t, d] = T[i]; info.innerHTML = `<h4>${n}</h4><p class="caption">${t}</p><p>${d}</p>`; $$('button', root).forEach(b => b.classList.toggle('on', +b.dataset.i === i)); };
+  root.addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(+b.dataset.i); });
+  show(6);
+}
+
+// ---------- import hints ----------
+{
+  const H = [['-col', 'Keeps the mesh and adds a matching static collider'], ['-colonly', 'An invisible collider only (use a simple stand-in shape)'], ['-convcol / -convcolonly', 'Same, but with a faster convex shape'], ['-navmesh', 'A navigation mesh for AI pathfinding'], ['-occ / -occonly', 'An occluder for occlusion culling'], ['-rigid', 'A RigidBody3D physics object'], ['-noimp', 'Skipped on import (reference or helper objects)'], ['-loop (animations)', 'The clip loops']];
+  $('#hintTable').innerHTML = H.map(([a, b]) => `<tr><td><code>${a}</code></td><td>${b}</td></tr>`).join('');
+}
+
+// ---------- mobile budgets ----------
+{
+  const B = [
+    ['Frame time', '33 ms (30 FPS) or 16.6 ms (60 FPS)', 'Pick one target and hold it after 10 minutes of play, when the phone is warm.', 60],
+    ['Draw calls on screen', 'roughly 100 to 300', 'The CPU cost that grows with object and material count. Instancing and atlases bring it down.', 45],
+    ['Triangles on screen', 'roughly 100k to 300k', 'With LODs doing the work at distance. A hero character might be 10k to 30k.', 55],
+    ['Texture memory', 'a few hundred MB at most', 'Compressed (ASTC or ETC2), with mipmaps, sized to how big things appear.', 50],
+    ['Dynamic lights', '1 shadowed sun + a few small lights', 'Everything else baked into lightmaps.', 25],
+    ['App download', 'small enough to install on mobile data', 'Store limits and players\u2019 patience both apply. Big assets can download after install.', 40]
+  ];
+  $('#mobileBudgets').innerHTML = B.map(([n, v, d, w]) => `<div class="row"><b>${n} <span>${v}</span></b><p>${d}</p></div>`).join('') + '<p class="caption">Rules of thumb for a mid-range phone, not figures from the books.</p>';
+}
+
+// ---------- acceptance criteria ----------
+{
+  const C = [
+    ['Enemy AI', 'Make the enemies smarter.', ['Enemies use a state machine with Patrol, Chase, Attack and Search; include the state diagram.', 'An enemy sees the player only inside a 100° cone, within 25 m, with clear line of sight.', 'After losing sight it searches the last known position for 5 s, then returns to patrol.', 'With 15 enemies in the arena, AI costs under 2 ms per frame in the profiler.']],
+    ['Performance', 'Make the game run smoother.', ['Arena holds 30 FPS (frame time under 33 ms) on my test phone after 10 minutes of play.', 'Draw calls under 200 in the busiest view (Godot monitor screenshot attached).', 'No frame over 50 ms during a 2-minute recorded fight (no spawn or GC stutters).', 'Debris and grass use MultiMeshInstance3D; bullets and hit effects come from a pool.']],
+    ['Shooting feel', 'Make shooting feel better.', ['Each shot has a muzzle flash, recoil kick on the camera, and a sound with slight pitch variation.', 'A hit adds a 50 ms hit-stop, a white flash on the enemy and a hit marker on the HUD.', 'Fire input is buffered for 0.1 s so taps just before the cooldown ends still fire.', 'Every effect can be switched off in a debug menu for side-by-side comparison.']],
+    ['Asset import', 'Import my new Blender level.', ['Scale correct (a door is 2 m tall), nothing rotated, origins sensible.', 'Colliders come from -colonly objects; the navmesh from a -navmesh object.', 'Textures VRAM compressed with mipmaps; no texture over 2048 px.', 'The level adds no more than 60 draw calls and 150k triangles at the default camera.']],
+    ['Touch controls', 'Fix the joystick.', ['Floating joystick on the left 40% of the screen with a 12% dead zone and curved response.', 'Fire button at least 48 px, inside the safe area, reachable by the right thumb.', 'Works on a 20:9 phone and a 4:3 tablet without overlapping UI (screenshots of both).', 'Input-to-movement delay under one frame at 30 FPS.']]
+  ];
+  const seg = $('#critSeg'), box = $('#critBox');
+  seg.innerHTML = C.map(([n], i) => `<button data-i="${i}"${i ? '' : ' class="on"'}>${n}</button>`).join('');
+  const show = i => { const [, bad, good] = C[i]; box.innerHTML = `<div class="bad"><b>Vague brief</b>"${bad}"</div><div class="good"><b>Testable criteria</b><ul>${good.map(g => `<li>${g}</li>`).join('')}</ul></div>`; $$('button', seg).forEach(b => b.classList.toggle('on', +b.dataset.i === i)); };
+  seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(+b.dataset.i); });
+  show(0);
+}
+
+// ---------- review checklist ----------
+{
+  const R = [
+    ['Architecture', 'Does it belong in the right layer?', 'Is gameplay talking straight to rendering or platform code? Did it add an autoload where a signal or component would do?'],
+    ['Game loop', 'Is movement frame-rate independent?', 'Physics and movement in the fixed step, multiplied by delta, with interpolation on.'],
+    ['Rendering', 'What did it cost?', 'Ask for draw calls, triangles and frame time before and after, on the phone.'],
+    ['Assets', 'Were import settings set?', 'Compression, mipmaps, LODs, collision from import hints, sensible scale.'],
+    ['Systems', 'Any allocation in hot paths?', 'Spawning or freeing nodes during combat, building strings every frame, custom loops over every object.'],
+    ['Patterns', 'Can you draw it?', 'A state diagram for behaviour, a signal map for who talks to whom. If the agent can\u2019t draw it, the design isn\u2019t clear.'],
+    ['Experience', 'Does it feel right in your hands?', 'Only a playtest answers this. Note where you hesitated, got bored or got frustrated; that becomes tomorrow\u2019s criteria.'],
+    ['Safety net', 'Can you undo it?', 'Small commits per feature, a clear message for each, and the game still exports and runs.']
+  ];
+  $('#reviewCards').innerHTML = R.map(([k, q, d]) => `<div class="card"><div class="k">${k}</div><h4>${q}</h4><p>${d}</p></div>`).join('');
+}
+
+// ---------- reveal on scroll + progress ----------
+{
+  const els = $$('.concept, .part-head, .card, .steps div');
+  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(el => { el.classList.add('rv'); io.observe(el); });
+  const prog = $('#prog');
+  const upd = () => { const h = document.documentElement; prog.style.width = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight) * 100) + '%'; };
+  addEventListener('scroll', upd, { passive: true }); upd();
+}
+
 // demos load after the text so the page reads instantly
 Promise.all([import('./d3.js'), import('./d2.js')]).then(start, e => { console.error(e); start(); });

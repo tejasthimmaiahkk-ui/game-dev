@@ -141,6 +141,47 @@ footer a{color:#ff8c73}
 .book b{display:block;font-size:16px}
 .book span{color:var(--mute);font-size:14px}
 .pre{white-space:pre-line}
+
+/* polish */
+.progress{position:absolute;left:0;bottom:-1px;height:2px;background:var(--acc);width:0;transition:width .1s linear}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.hero h1,.hero p,.hero .pills,.hero .ctrl{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+.hero h1{animation-delay:.05s}.hero p{animation-delay:.18s}.hero .pills{animation-delay:.3s}.hero .ctrl{animation-delay:.4s}
+.hero .stage{animation:fadein 1.4s ease .2s both}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.stage:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff10,inset 0 -60px 80px -60px #00000080}
+.hero .stage:after{box-shadow:none}
+.stage.swap canvas{animation:swap .45s ease}
+@keyframes swap{from{opacity:.25;filter:blur(3px)}to{opacity:1;filter:none}}
+button{transition:background .2s,border-color .2s,color .2s,transform .1s}
+button:active{transform:scale(.97)}
+.card{transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 30px -18px #0008}
+.part-head .num{font-size:clamp(34px,4.2vw,54px);line-height:1;font-weight:800;color:transparent;-webkit-text-stroke:1.5px var(--acc);margin-bottom:12px}
+.kv div{transition:background .2s}.kv div:hover{background:color-mix(in srgb,var(--bg2) 70%,var(--aqua) 12%)}
+/* scene tree */
+.tree{background:var(--stage);border-radius:16px;padding:16px;font:500 14px "JetBrains Mono",monospace;color:#d6e7e3}
+.tree button{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;background:none;border:0;color:inherit;font:inherit;padding:4px 8px;border-radius:8px;text-align:left}
+.tree button:hover{background:#12363a}.tree button.on{background:#ff6c4f;color:#081a1d}
+.tree i{font-style:normal;color:#6fd6c8;font-size:12px}.tree button.on i{color:#081a1d}
+/* budgets */
+.budgets{display:grid;gap:12px}
+.budgets .row{background:var(--bg2);border-radius:12px;padding:12px 14px}
+.budgets .row b{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.budgets .row b span{color:var(--acc);white-space:nowrap}
+.budgets .row p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.budgets .meter{height:8px;border-radius:4px;background:light-dark(#d9cfbd,#1d3b3f);margin-top:8px;overflow:hidden}
+.budgets .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--aqua),var(--sun),var(--acc))}
+/* criteria */
+.crit{display:grid;gap:10px}
+.crit .bad{background:var(--bg2);border-radius:12px;padding:12px 14px;font-size:15.5px;color:var(--mute)}
+.crit .bad b,.crit .good b{display:block;font-size:13px;margin-bottom:2px}
+.crit .bad b{color:var(--mute)}
+.crit .good{background:var(--stage);color:var(--stageInk);border-radius:12px;padding:14px 16px;font-size:15.5px}
+.crit .good b{color:#6fd6c8}
+.crit ul{margin:6px 0 0;padding-left:20px}.crit li{margin:4px 0}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 @media(max-width:600px){body{font-size:16px}.brand span{display:none}.stage .hud{font-size:11px}.stage .hud.r{top:auto;bottom:10px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stage{aspect-ratio:4/3.4}}
 </style>
@@ -151,15 +192,15 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <nav class="top"><div class="wrap">
 <a class="brand" href="#top" aria-label="How games work"><i></i><span>How games work</span></a>
 <div class="scroll" id="navlinks">
-<a href="#engine">Engine</a><a href="#loop">Game loop</a><a href="#rendering">Rendering</a><a href="#systems">Systems</a><a href="#patterns">Code patterns</a><a href="#experience">Player experience</a><a href="#optimize">Optimize</a>
-</div></div></nav>
+<a href="#engine">Engine</a><a href="#loop">Game loop</a><a href="#rendering">Rendering</a><a href="#systems">Systems</a><a href="#patterns">Code patterns</a><a href="#experience">Player experience</a><a href="#godot">Godot &amp; Blender</a><a href="#agents">Directing agents</a><a href="#optimize">Optimize</a>
+</div></div><div class="progress" id="prog"></div></nav>
 
 <header class="hero" id="top"><div class="wrap">
 <div>
 <h1>How games <span>actually work</span></h1>
 <p>A field guide to the ideas behind every game, from the engine's layers to the feeling of a perfect jump. It's built for someone who directs the work and lets AI agents write the code: what each system does, why it exists, what it costs, and how to ask for it.</p>
 <p>Every section has a live demo you can poke. The robot here is the same free model used all the way down.</p>
-<div class="pills"><span class="pill">Engine architecture</span><span class="pill">Rendering &amp; LOD</span><span class="pill">Physics &amp; animation</span><span class="pill">19 code patterns</span><span class="pill">Player experience</span><span class="pill">Mobile optimization</span></div>
+<div class="pills"><span class="pill">Engine architecture</span><span class="pill">Rendering &amp; LOD</span><span class="pill">Physics &amp; animation</span><span class="pill">19 code patterns</span><span class="pill">Player experience</span><span class="pill">Blender to Godot</span><span class="pill">Directing AI agents</span><span class="pill">Mobile optimization</span></div>
 <p class="note">Drag to orbit. Tap a move to play it.</p>
 <div class="ctrl" id="heroCtrl" style="margin-top:10px"></div>
 </div>
@@ -344,7 +385,40 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 </div>
 </div>
 
+<div class="concept">
+<div>
+<h3>Materials, normal maps and baked detail</h3>
+<p>Games can't afford a two-million-triangle sculpt, so detail is moved from geometry into textures. You sculpt high, build a clean low-poly version over it, and <b>bake</b> the difference into a normal map: a texture that tells the lighting which way each pixel "faces". Light then hits bumps that don't exist.</p>
+<div class="kv">
+<div><b>PBR material channels</b><p>Base colour (albedo), roughness, metallic, normal, ambient occlusion, and sometimes emission. Godot's StandardMaterial3D reads the same channels as Blender's Principled BSDF, which is why glTF carries them across cleanly.</p></div>
+<div><b>What doesn't survive the trip</b><p>Blender node trees, procedural textures and Cycles-only effects don't export. Bake them to image textures first. A Godot shader is a small program the GPU runs per vertex or per pixel; ask for one only when a standard material can't do the look.</p></div>
+<div><b>Texel density</b><p>Keep pixels-per-metre consistent across assets, so a crate doesn't look sharper than the wall behind it. Spend texture resolution where the camera actually goes.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="detail"></div>
+<div class="ctrl"><div class="seg" id="detMode"><button data-m="high">High-poly sculpt</button><button data-m="low">Low-poly</button><button data-m="baked" class="on">Low-poly + baked detail</button></div><button id="detWire" aria-pressed="false">Wireframe</button></div>
+<p class="caption">The baked version looks close to the sculpt at a small fraction of the triangles. The silhouette is where it gives itself away.</p>
+</div>
+</div>
+
 <div class="concept flip">
+<div>
+<h3>Light and shadow in real time</h3>
+<p>A real-time shadow is a trick: the engine renders the scene from the light's point of view into a depth image (a <b>shadow map</b>), then checks every pixel against it. Its resolution sets how crisp shadows are and how much memory and GPU time they cost.</p>
+<div class="kv">
+<div><b>Cascades</b><p>Sunlight splits the view into distance bands, each with its own shadow map, so nearby shadows are sharp and far ones cheap. Fewer cascades and a shorter shadow distance are big mobile savings.</p></div>
+<div><b>Light limits on phones</b><p>Every dynamic light adds work per pixel. Godot's Mobile renderer caps lights per object (8 omni and 8 spot), and its advanced global illumination (SDFGI, VoxelGI) is desktop-only. On mobile, bake with <code>LightmapGI</code> and keep one shadow-casting sun.</p></div>
+<div><b>Transparency modes</b><p>Alpha blend looks soft but must be sorted and causes overdraw. Alpha scissor (cutout) is cheap and sorts correctly but has hard edges: use it for foliage and fences. Godot also offers alpha hash, a dithered middle ground.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="shadows"></div>
+<div class="ctrl"><label>Shadow map size <input type="range" id="shSize" min="7" max="11" step="1" value="9"></label><button id="shSoft" aria-pressed="false">Soft filtering</button><button id="shMove" aria-pressed="true">Move the sun</button></div>
+</div>
+</div>
+
+<div class="concept">
 <div>
 <h3>Overdraw and fill rate</h3>
 <p>The GPU shades every pixel of every surface it draws, even ones later covered up. When transparent layers stack (smoke, foliage cards, UI panels), the same pixel gets shaded many times. Mobile GPUs feel this first.</p>
@@ -386,6 +460,39 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 
 <div class="concept flip">
 <div>
+<h3>Game maths, in plain words</h3>
+<p>You'll never need to write the formulas, but these few ideas come up in every bug report and every agent's plan.</p>
+<div class="kv">
+<div><b>Vectors and the dot product</b><p>A vector is a direction with a length. The dot product of two directions says how much they agree: 1 means the same way, 0 means sideways, −1 means opposite. "Is the enemy in front of me?" and "is the guard looking at the player?" are both one dot product.</p></div>
+<div><b>Local vs world space</b><p>A gun's position can be "0.3 m right of the hand" (local) or "at x=12, z=−4 on the map" (world). Child nodes inherit their parent's transform, which is why scaling a parent in Blender or Godot scales everything under it.</p></div>
+<div><b>Rotations</b><p>Euler angles (x, y, z degrees) are easy to read but can lock up when two axes line up (gimbal lock). Engines store rotations as quaternions and blend them smoothly (slerp).</p></div>
+<div><b>Lerp and easing</b><p>Lerp moves part of the way from A to B. Easing curves shape that motion so things start and stop naturally instead of robotically.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="vision" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><label>Field of view <input type="range" id="visFov" min="20" max="170" value="90"></label><label>Range <input type="range" id="visRange" min="20" max="90" value="55"></label></div>
+<p class="caption">Drag the coral player around. The guard sees you only when the dot product is above its cut-off, you're in range, and no wall blocks the line.</p>
+</div>
+</div>
+
+<div class="concept wide">
+<h3>Physics bodies and collision layers</h3>
+<p>Most physics bugs come from using the wrong kind of body or the wrong collision settings. These are the words an agent will use.</p>
+<div class="grid">
+<div class="card"><div class="k">Static</div><h4>StaticBody3D</h4><p>Never moves: floors, walls, rocks. Cheapest of all.</p></div>
+<div class="card"><div class="k">Kinematic</div><h4>CharacterBody3D</h4><p>Moved by your code, not by forces. Slides along walls and walks up slopes. The usual choice for players and enemies.</p></div>
+<div class="card"><div class="k">Dynamic</div><h4>RigidBody3D</h4><p>Fully simulated: gravity, mass, bouncing, stacking. Great for crates and debris, awkward for characters you need to control precisely.</p></div>
+<div class="card"><div class="k">Trigger</div><h4>Area3D</h4><p>Detects overlap without blocking: pickups, damage zones, "player entered the room". Fires signals.</p></div>
+<div class="card"><div class="k">Shapes</div><h4>Simple colliders</h4><p>Boxes, spheres and capsules are fast. Exact mesh colliders are slow and should be static only. A character's collider is almost always a capsule.</p></div>
+<div class="card"><div class="k">Layers &amp; masks</div><h4>Who hits whom</h4><p>A body's layer says what it <em>is</em>; its mask says what it <em>looks for</em>. Bullets that pass through teammates, or enemies that ignore pickups, are layer and mask settings.</p></div>
+<div class="card"><div class="k">Raycasts</div><h4>Invisible lines</h4><p>"What's under the crosshair?" "Is there ground ahead?" A raycast returns the first thing a line hits. Hitscan weapons are raycasts.</p></div>
+<div class="card"><div class="k">Tunnelling</div><h4>Fast objects</h4><p>A small, fast object can skip past a thin wall between steps (see the game loop demo). Fix with continuous collision detection, thicker colliders or raycasts for bullets.</p></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
 <h3>Skeletal animation and blending</h3>
 <p>Characters aren't animated vertex by vertex. A hidden skeleton of bones is animated, and each vertex follows the bones it is "skinned" to. One walk clip can drive any mesh that shares the skeleton.</p>
 <div class="kv">
@@ -400,7 +507,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 </div>
 </div>
 
-<div class="concept">
+<div class="concept flip">
 <div>
 <h3>Memory: object pools and garbage</h3>
 <p>Creating and destroying objects mid-fight is slow, and in languages with garbage collection (GDScript, C#) the leftovers pile up until the runtime pauses to clean them. That pause is a stutter right when the action peaks.</p>
@@ -417,11 +524,46 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 </div>
 </div>
 
+<div class="concept flip">
+<div>
+<h3>AI: pathfinding and decisions</h3>
+<p>Game AI is about looking smart, not being smart. Two layers do most of the work: <b>where can I go</b> (pathfinding) and <b>what should I do</b> (decisions).</p>
+<div class="kv">
+<div><b>Navigation mesh + A*</b><p>The walkable floor is baked into a navigation mesh. A* searches it, always expanding the most promising spot first (distance so far plus a guess of distance left), so it finds the shortest route while exploring far less than a blind search.</p></div>
+<div><b>Decision making</b><p>State machines suit simple enemies (patrol, chase, attack, flee). Behaviour trees scale to richer ones: a tree of "try this, else that" checks. Utility AI scores every option and picks the best.</p></div>
+<div><b>Perception</b><p>Sight cones (the dot product demo), hearing radii and memory of the last known position. Fair AI tells the player what it noticed.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> <code>NavigationRegion3D</code> bakes the navmesh, <code>NavigationAgent3D</code> follows paths and avoids others.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="astar" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><div class="seg" id="asMode"><button data-m="astar" class="on">A* search</button><button data-m="bfs">Blind search</button></div><button id="asNew">New map</button></div>
+<p class="caption">Tap cells to add or remove walls. Aqua cells were explored; the coral line is the path found.</p>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Multiplayer and latency</h3>
+<p>A message takes time to cross the internet, often 50 to 200 ms each way on mobile data. Multiplayer games hide that delay with a few standard tricks, all built around one rule: the <b>server is the authority</b>, so nobody can cheat by editing their own copy.</p>
+<div class="kv">
+<div><b>Client-side prediction</b><p>Your own character moves the instant you press, without waiting for the server. If the server disagrees, your client quietly corrects itself (reconciliation).</p></div>
+<div><b>Snapshot interpolation</b><p>The server sends updates maybe 10 to 30 times a second. Other players are drawn slightly in the past, smoothly blended between two known snapshots, instead of jumping.</p></div>
+<div><b>Lag compensation</b><p>When you shoot, the server rewinds other players to where you saw them, so hits feel fair at your ping.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="netcode" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><label>Ping <input type="range" id="netPing" min="0" max="400" step="10" value="160"></label><button id="netPred" aria-pressed="true">Prediction</button><button id="netInterp" aria-pressed="true">Interpolation</button></div>
+<p class="caption">Turn each trick off to see the problem it solves.</p>
+</div>
+</div>
+
 <div class="concept wide">
 <div class="grid">
 <div class="card"><div class="k">Input</div><h4>Human interface devices</h4><p>Touch, pads and keyboards are read once per frame into a snapshot. Gameplay asks for actions like "jump", never raw buttons, so controls can be remapped and touch can stand in for a pad.</p><div class="g">Godot: Input Map actions.</div></div>
 <div class="card"><div class="k">Audio</div><h4>The audio engine</h4><p>Mixes dozens of sounds into buses (music, effects, voice), places them in 3D, and limits how many play at once. Sound is half of game feel.</p><div class="g">Godot: audio buses and AudioStreamPlayer3D.</div></div>
-<div class="card"><div class="k">Online</div><h4>Networking</h4><p>Clients predict their own movement to hide lag while a server keeps the true state and corrects drift. Every multiplayer design is a trade between fairness, latency and cost.</p><div class="g">Godot: MultiplayerSpawner and MultiplayerSynchronizer.</div></div>
+<div class="card"><div class="k">Camera</div><h4>Camera systems</h4><p>Third-person cameras sit on a spring arm that shortens when a wall gets in the way, follow with smoothing, and lead slightly toward where the player is heading.</p><div class="g">Godot: SpringArm3D and Camera3D.</div></div>
 <div class="card"><div class="k">Tools</div><h4>Debug and profiling</h4><p>On-screen stats, profilers and debug drawing are part of the engine, not extras. You can't fix what you can't measure.</p><div class="g">Godot: the Profiler, Monitors and Visual Profiler tabs.</div></div>
 </div>
 </div>
@@ -563,6 +705,42 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 
 <div class="concept">
 <div>
+<h3>Forgiveness: coyote time and input buffering</h3>
+<p>Players press buttons a little early or a little late, and strict timing makes a game feel broken even when it's technically correct. Good games quietly forgive.</p>
+<div class="kv">
+<div><b>Coyote time</b><p>For a split second after running off a ledge (around 0.1 s), the jump still counts. Named after the cartoon coyote who doesn't fall until he looks down.</p></div>
+<div><b>Input buffering</b><p>A jump pressed just before landing is remembered and fires the moment the feet touch down. The same idea applies to reloads, dodges and combos.</p></div>
+<div><b>Also in the toolbox</b><p>Generous hitboxes for the player and tight ones for enemies, aim assist on touch screens, and camera smoothing so the view never jerks.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="coyote" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><button id="coyOn" aria-pressed="false">Coyote time</button><button id="coyReset">Reset counts</button></div>
+<p class="caption">A simulated player with human timing (up to 0.15 s early or late) tries to jump the gap. Compare the success rate with coyote time off and on, or tap the stage to jump yourself.</p>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Touch controls and mobile UI</h3>
+<p>A virtual joystick is a tiny piece of design that decides whether a mobile game feels precise or mushy. Small settings make a big difference.</p>
+<div class="kv">
+<div><b>Dead zone</b><p>Ignore tiny thumb movements near the centre, so resting your thumb doesn't drift the character.</p></div>
+<div><b>Response curve</b><p>A curved response gives fine control for small pushes and full speed at the edge. Linear feels twitchy.</p></div>
+<div><b>Floating vs fixed</b><p>A floating stick appears wherever the thumb lands, which suits players who don't look at their hands.</p></div>
+<div><b>Layout rules</b><p>Keep buttons at least about 9 mm (roughly 48 px) across, put frequent actions in the thumbs' natural arcs, respect the notch and rounded corners (safe area), and test on both tall and wide screens.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> Control nodes with anchors and containers handle different aspect ratios; <code>DisplayServer.get_display_safe_area()</code> gives the safe area.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="joystick" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><button id="joyDead" aria-pressed="true">Dead zone</button><button id="joyCurve" aria-pressed="true">Curved response</button><button id="joyFloat" aria-pressed="true">Floating stick</button></div>
+<p class="caption">Drag on the left half of the stage. When you're not touching it, a simulated thumb wobbles so you can see the dead zone at work.</p>
+</div>
+</div>
+
+<div class="concept">
+<div>
 <h3>Decisions, balance and feedback loops</h3>
 <p>Interesting decisions have no obvious right answer. If one strategy always wins (a <b>dominant strategy</b>) the choice disappears. Balance is keeping options attractive in different situations.</p>
 <div class="kv">
@@ -586,6 +764,8 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <div class="card"><div class="k">Narrative</div><h4>Indirect control</h4><p>Players hate being forced. Guide them with goals, constraints, interface, visual design and characters instead, so the story you want feels like their choice.</p></div>
 <div class="card"><div class="k">Interface</div><h4>Clarity first</h4><p>The player must read the game state at a glance. Show important information redundantly (shape, colour, sound), cut noise, and make every control's result obvious.</p></div>
 <div class="card"><div class="k">Multiplayer</div><h4>Other people are content</h4><p>Social play brings rivalry, cooperation and community; it also needs fair matching, comeback chances and tools against griefing.</p></div>
+<div class="card"><div class="k">Progression</div><h4>Pacing unlocks</h4><p>New weapons, maps and abilities spaced so there's always a next goal in sight. Each unlock should change how you play, not just raise numbers.</p></div>
+<div class="card"><div class="k">Business model</div><h4>Free-to-play and retention</h4><p>Mobile games are judged by how many players come back on day 1, day 7 and day 30. Sell things that respect players (cosmetics, battle passes) over things that sell power; Schell warns that players notice when a design serves the wallet instead of the fun.</p></div>
 <div class="card"><div class="k">Process</div><h4>The rule of the loop</h4><p>The more times you test and improve, the better the game. Prototype the riskiest idea first, playtest early with real players, and watch, don't explain.</p></div>
 </div>
 </div>
@@ -602,10 +782,113 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 </div>
 </div></section>
 
+<!-- ================= GODOT & PIPELINE ================= -->
+<section class="part" id="godot"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 7</div><h2>Your toolchain: Blender to Godot to a phone</h2></div>
+<div><p>How the ideas above map onto the tools you actually use. This part goes beyond the five books, adding practical Godot 4 and mobile knowledge so you can set targets and check an agent's work.</p><p class="src">Built from the books' principles, plus <b>Godot 4</b> documentation conventions</p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>How a Godot project is put together</h3>
+<p>Godot's building blocks are few, and an agent's plan should be readable in these terms. Tap a node in the example scene tree.</p>
+<div class="kv">
+<div><b>Nodes and scenes</b><p>Everything is a node with one job. A scene is a saved tree of nodes (a player, a bullet, a level) that can be placed inside other scenes, like Blender collections you can instance.</p></div>
+<div><b>Signals, groups, autoloads, resources</b><p>Signals are events. Groups tag nodes ("enemies"). Autoloads are scenes loaded once for the whole game (save system, audio manager). Resources are shared data files: a weapon's stats, a material, a mesh.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="tree" id="sceneTree"></div>
+<div class="infobox" id="treeInfo" aria-live="polite"></div>
+</div>
+</div>
+
+<div class="concept wide">
+<h3>Blender to Godot: the export checklist</h3>
+<p>Most "the model looks wrong in the game" problems come from a handful of settings. Give this list to an agent or follow it yourself.</p>
+<div class="grid">
+<div class="card"><div class="k">Scale &amp; transforms</div><h4>1 unit = 1 metre</h4><p>Model at real-world size and apply rotation and scale (Ctrl+A) before export. Unapplied scale breaks physics and animation.</p></div>
+<div class="card"><div class="k">Orientation</div><h4>Up and forward</h4><p>Blender is Z-up; glTF and Godot are Y-up. The glTF exporter converts it. Godot treats −Z as "forward", so face characters along Blender's −Y.</p></div>
+<div class="card"><div class="k">Origins</div><h4>Pivot where it rotates</h4><p>Doors at the hinge, characters at the feet, weapons at the grip. The origin is where the engine places and rotates the object.</p></div>
+<div class="card"><div class="k">Format</div><h4>glTF 2.0 (.glb)</h4><p>Carries meshes, PBR materials, skeletons, animations and shape keys. Godot can also import .blend files directly by calling Blender's exporter.</p></div>
+<div class="card"><div class="k">UVs</div><h4>Two UV maps when baking light</h4><p>UV1 for textures (can overlap), UV2 for lightmaps (no overlaps, with padding). Godot can generate UV2 on import.</p></div>
+<div class="card"><div class="k">Topology</div><h4>Budget per asset</h4><p>Keep triangles where the silhouette needs them, bake the rest into normal maps, and make LODs or let Godot generate them.</p></div>
+<div class="card"><div class="k">Materials</div><h4>Fewer is faster</h4><p>Each material on a mesh is a separate draw call. Combine materials with a texture atlas where you can.</p></div>
+<div class="card"><div class="k">Animation</div><h4>Clean actions</h4><p>One action per clip, named clearly (Idle, Run, Reload). Use a <code>-loop</code> suffix so Godot loops it. Decide early whether movement is root motion or in place.</p></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Import hints: name it in Blender, get it in Godot</h3>
+<p>Godot reads suffixes in object names when it imports a scene, so collision and navigation can be authored in Blender with no manual setup.</p>
+<p class="tip"><b>Example:</b> name a simplified box around a wall <code>Wall-colonly</code> and Godot turns it into an invisible collider. Name a crate <code>Crate-rigid</code> and it becomes a physics object.</p>
+</div>
+<div class="demo">
+<div class="scroll"><table class="stack">
+<thead><tr><th>Suffix</th><th>Godot makes</th></tr></thead>
+<tbody id="hintTable"></tbody>
+</table></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Mobile budgets: numbers to aim for</h3>
+<p>These are starting targets for a mid-range Android phone, not rules from the books. Measure your own test phone with Godot's monitors and adjust.</p>
+<p class="tip"><b>Why budgets matter with agents:</b> "make it run well" can't be checked. "Arena scene under 150 draw calls and 33 ms frame time on my phone after 10 minutes" can.</p>
+</div>
+<div class="demo">
+<div class="budgets" id="mobileBudgets"></div>
+</div>
+</div>
+
+<div class="concept wide">
+<div class="grid">
+<div class="card"><div class="k">Renderers</div><h4>Forward+, Mobile, Compatibility</h4><p>Godot 4 has three renderers. Mobile is built for phones (Vulkan); Compatibility (OpenGL ES 3) reaches older devices with fewer effects. Pick one early, because the look differs.</p></div>
+<div class="card"><div class="k">Resolution</div><h4>Render 3D below screen resolution</h4><p>Phones have very dense screens. Rendering the 3D world at 70 to 80% scale, with FSR upscaling, while UI stays sharp is one of the cheapest big wins.</p></div>
+<div class="card"><div class="k">Stutter</div><h4>Shader compilation</h4><p>The first time a material appears, the GPU must compile it, causing a hitch. Godot 4.4 and later reduce this with ubershaders and pipeline pre-compilation; showing effects once during loading also helps.</p></div>
+<div class="card"><div class="k">Persistence</div><h4>Save data</h4><p>Saves live in Godot's <code>user://</code> folder. Save only what can't be rebuilt (progress, settings), include a version number so old saves keep loading after updates, and write to a temp file first so a crash can't corrupt the save.</p></div>
+<div class="card"><div class="k">Audio</div><h4>Buses and formats</h4><p>Route sound into buses (music, effects, UI) so players can set volume per bus. Use Ogg Vorbis for music, WAV for short effects, and limit how many copies of one sound play at once.</p></div>
+<div class="card"><div class="k">Builds</div><h4>Export and test on device</h4><p>The editor on a PC lies about phone performance. Test exported builds on a real phone early and often, and watch temperature: phones slow down when hot.</p></div>
+</div>
+</div>
+</div></section>
+
+<!-- ================= AGENTS ================= -->
+<section class="part" id="agents"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 8</div><h2>Directing an AI agent with this knowledge</h2></div>
+<div><p>Your job is to set targets, describe the experience, and check the result. Domain knowledge turns vague wishes into criteria an agent can verify on its own overnight and you can test in the morning.</p><p class="src">Applies the books' process advice (<b>iteration</b>, <b>playtesting</b>, <b>knowledge creation</b>) to working with agents</p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>From a wish to a testable criterion</h3>
+<p>Pick a feature. Each vague brief becomes criteria that can pass or fail, using the concepts on this page.</p>
+<div class="kv">
+<div><b>A good criterion</b><p>Names a number, a scene and a way to measure it. If an agent can't check it alone, it isn't a criterion yet.</p></div>
+<div><b>Ask for evidence</b><p>Profiler numbers, a short screen recording, a state diagram, or a list of files changed. Evidence is faster to review than code.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="ctrl"><div class="seg" id="critSeg"></div></div>
+<div class="crit" id="critBox" aria-live="polite"></div>
+</div>
+</div>
+
+<div class="concept wide">
+<h3>Morning review checklist</h3>
+<p>Questions to ask about any overnight change, grouped by the part of this guide they come from.</p>
+<div class="grid" id="reviewCards"></div>
+</div>
+</div></section>
+
 <!-- ================= OPTIMIZE ================= -->
 <section class="part" id="optimize"><div class="wrap">
 <div class="part-head">
-<div><div class="num">Part 7</div><h2>Diagnose a slow game</h2></div>
+<div><div class="num">Part 9</div><h2>Diagnose a slow game</h2></div>
 <div><p>The quick reference ends with a diagnostic cheat sheet. Pick the symptom you're seeing and get the techniques that address it, each linked back to its demo above.</p><p class="src">From the <b>Optimization Quick Reference</b>, with Godot 4 names added</p></div>
 </div>
 <div class="diag">
