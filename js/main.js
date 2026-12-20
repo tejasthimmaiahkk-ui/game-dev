@@ -280,5 +280,29 @@ import('./glossary.js').then(({ GLOSSARY }) => {
   draw();
 });
 
+
+// ---------- "What if…?" questions under each topic ----------
+import('./whatif.js').then(({ WHATIF }) => {
+  const eye = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="lid" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle class="pupil" cx="12" cy="12" r="3.2" fill="currentColor"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const esc = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let n = 0;
+  for (const h of $$('.concept h3')) {
+    const title = h.textContent.trim();
+    const key = Object.keys(WHATIF).find(k => title.startsWith(k));
+    if (!key) continue;
+    const box = document.createElement('div'); box.className = 'whatif';
+    box.innerHTML = `<div class="wi-head"><h4>What if…?</h4><button class="wi-all" type="button" aria-pressed="false">Show all answers</button></div>` +
+      '<div class="wi-list">' + WHATIF[key].map(([q, a]) => { const id = 'wi' + (n++); return `<div class="wi"><div class="wi-q"><p>${esc(q)}</p><button class="wi-eye" type="button" aria-expanded="false" aria-controls="${id}" aria-label="Show answer">${eye}</button></div><p class="wi-a" id="${id}" hidden>${esc(a)}</p></div>`; }).join('') + '</div>';
+    h.closest('.concept').appendChild(box);
+  }
+  const set = (btn, open) => { const a = document.getElementById(btn.getAttribute('aria-controls')); btn.setAttribute('aria-expanded', open); btn.setAttribute('aria-label', open ? 'Hide answer' : 'Show answer'); a.hidden = !open; btn.closest('.wi').classList.toggle('open', open); };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.wi-eye');
+    if (b) { set(b, b.getAttribute('aria-expanded') !== 'true'); return; }
+    const all = e.target.closest('.wi-all');
+    if (all) { const open = all.getAttribute('aria-pressed') !== 'true'; all.setAttribute('aria-pressed', open); all.textContent = open ? 'Hide all answers' : 'Show all answers'; all.closest('.whatif').querySelectorAll('.wi-eye').forEach(x => set(x, open)); }
+  });
+});
+
 // demos load after the text so the page reads instantly
 Promise.all([import('./d3.js'), import('./d2.js')]).then(start, e => { console.error(e); start(); });

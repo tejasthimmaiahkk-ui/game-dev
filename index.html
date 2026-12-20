@@ -197,6 +197,22 @@ button:active{transform:scale(.97)}
 .gloss dt span{font-size:12px;font-weight:600;color:var(--aqua);white-space:nowrap}
 .gloss dd{margin:3px 0 0;font-size:15.5px;color:var(--mute)}
 .gloss mark{background:color-mix(in srgb,var(--sun) 45%,transparent);color:inherit;border-radius:3px}
+
+/* what if */
+.whatif{grid-column:1/-1;order:5;margin-top:4px}
+.wi-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.wi-head h4{margin:0;font-size:20px;color:var(--acc)}
+.wi-all{min-height:40px;font-size:14px}
+.wi-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-items:start}
+.wi{background:var(--bg2);border-radius:14px;padding:12px 12px 12px 16px;border:1px solid transparent;transition:border-color .2s,background .2s}
+.wi.open{border-color:color-mix(in srgb,var(--aqua) 45%,transparent)}
+.wi-q{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.wi-q p{margin:0;font-weight:600;font-size:15.5px;padding-top:2px}
+.wi-eye{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--aqua)}
+.wi-eye .slash{opacity:1}.wi-eye[aria-expanded=true] .slash{opacity:0}
+.wi-eye[aria-expanded=true]{background:var(--aqua);color:var(--bg);border-color:var(--aqua)}
+.wi-a{margin:8px 0 2px;font-size:15px;color:var(--mute);animation:wiIn .35s ease}
+@keyframes wiIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 @media(max-width:600px){body{font-size:16px}.brand span{display:none}.stage .hud{font-size:11px}.stage .hud.r{top:auto;bottom:10px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stage{aspect-ratio:4/3.4}}
 </style>

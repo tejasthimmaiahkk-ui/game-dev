@@ -22,6 +22,7 @@ then visit http://localhost:8000. Opening `index.html` straight from disk won't 
 - `js/d2.js`: the 2D canvas demos
 - `js/core.js`: starts and stops demos as they scroll into and out of view
 - `js/glossary.js`: the glossary terms
+- `js/whatif.js`: the "What if" questions under each topic
 - `vendor/`: three.js r170 and the meshoptimizer simplifier (both MIT)
 - `models/`: CC0 glTF models stored as base64 JavaScript modules
 
