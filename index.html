@@ -182,6 +182,21 @@ button:active{transform:scale(.97)}
 .crit .good{background:var(--stage);color:var(--stageInk);border-radius:12px;padding:14px 16px;font-size:15.5px}
 .crit .good b{color:#6fd6c8}
 .crit ul{margin:6px 0 0;padding-left:20px}.crit li{margin:4px 0}
+
+/* glossary */
+.gloss-tools{display:grid;gap:12px;margin-bottom:14px}
+.gloss-tools input{font:16px Archivo,sans-serif;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;max-width:520px}
+.letters{display:flex;gap:4px;margin-bottom:18px}
+.letters a{flex:none;min-width:36px;min-height:36px;display:grid;place-items:center;border-radius:8px;background:var(--bg2);color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}
+.letters a:hover{background:var(--acc);color:#fff}
+.gloss{columns:340px;column-gap:28px}
+.gloss h4{font-size:28px;color:var(--acc);margin:18px 0 6px;break-after:avoid}
+.gloss dl{margin:0}
+.gloss .t{break-inside:avoid;padding:10px 0;border-bottom:1px solid var(--line)}
+.gloss dt{font-weight:700;font-size:16px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.gloss dt span{font-size:12px;font-weight:600;color:var(--aqua);white-space:nowrap}
+.gloss dd{margin:3px 0 0;font-size:15.5px;color:var(--mute)}
+.gloss mark{background:color-mix(in srgb,var(--sun) 45%,transparent);color:inherit;border-radius:3px}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 @media(max-width:600px){body{font-size:16px}.brand span{display:none}.stage .hud{font-size:11px}.stage .hud.r{top:auto;bottom:10px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stage{aspect-ratio:4/3.4}}
 </style>
@@ -192,7 +207,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <nav class="top"><div class="wrap">
 <a class="brand" href="#top" aria-label="How games work"><i></i><span>How games work</span></a>
 <div class="scroll" id="navlinks">
-<a href="#engine">Engine</a><a href="#loop">Game loop</a><a href="#rendering">Rendering</a><a href="#systems">Systems</a><a href="#patterns">Code patterns</a><a href="#experience">Player experience</a><a href="#godot">Godot &amp; Blender</a><a href="#agents">Directing agents</a><a href="#optimize">Optimize</a>
+<a href="#engine">Engine</a><a href="#loop">Game loop</a><a href="#rendering">Rendering</a><a href="#systems">Systems</a><a href="#patterns">Code patterns</a><a href="#experience">Player experience</a><a href="#godot">Godot &amp; Blender</a><a href="#agents">Directing agents</a><a href="#optimize">Optimize</a><a href="#glossary">Glossary</a>
 </div></div><div class="progress" id="prog"></div></nav>
 
 <header class="hero" id="top"><div class="wrap">
@@ -504,13 +519,14 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <div class="demo">
 <div class="stage" data-demo="anim"></div>
 <div class="ctrl"><label>Walk ↔ Run blend <input type="range" id="animBlend" min="0" max="100" value="0"></label><button id="animBones" aria-pressed="true">Show skeleton</button><button id="animSkin" aria-pressed="true">Show skin</button></div>
+<p class="caption">Yellow sticks are bones, coral dots are joints. With both buttons on, the skin turns see-through so you can see the skeleton inside it.</p>
 </div>
 </div>
 
 <div class="concept flip">
 <div>
 <h3>Memory: object pools and garbage</h3>
-<p>Creating and destroying objects mid-fight is slow, and in languages with garbage collection (GDScript, C#) the leftovers pile up until the runtime pauses to clean them. That pause is a stutter right when the action peaks.</p>
+<p>Creating and destroying objects mid-fight is slow. In languages with garbage collection, such as C#, the leftovers pile up until the runtime pauses to clean them, and that pause is a stutter right when the action peaks. GDScript frees memory as it goes, but constant allocation still costs time.</p>
 <div class="kv">
 <div><b>Object pool</b><p>Create a fixed set of bullets, enemies or effects at load time. "Spawning" switches one on; "destroying" switches it off and returns it to the pool. Steady memory, no spikes.</p></div>
 <div><b>The trade-off</b><p>Memory is reserved even when unused, and every reused object must be fully reset or old state leaks into the new one.</p></div>
@@ -903,6 +919,21 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <tbody id="godotTable"></tbody>
 </table></div>
 </div>
+</div></section>
+
+<!-- ================= GLOSSARY ================= -->
+<section class="part" id="glossary"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 10</div><h2>Glossary</h2></div>
+<div><p>The words you'll meet in game development, from the books, from Godot and from everyday studio talk, each in a sentence or two. Search or filter by area.</p></div>
+</div>
+<div class="gloss-tools">
+<input type="search" id="glossQ" placeholder="Search terms, like LOD or navmesh" aria-label="Search the glossary">
+<div class="seg" id="glossCat"></div>
+<p class="caption" id="glossCount"></p>
+</div>
+<div class="letters scroll" id="glossLetters"></div>
+<div id="glossList" class="gloss"></div>
 </div></section>
 </main>
 

@@ -257,5 +257,28 @@ const LAYERS = [
   addEventListener('scroll', upd, { passive: true }); upd();
 }
 
+
+// ---------- glossary ----------
+import('./glossary.js').then(({ GLOSSARY }) => {
+  const esc = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rows = [...GLOSSARY].sort((a, b) => a[0].localeCompare(b[0], 'en', { sensitivity: 'base' }));
+  const cats = ['All', ...new Set(GLOSSARY.map(g => g[2]))];
+  let cat = 'All', q = '';
+  const catEl = $('#glossCat'), list = $('#glossList'), count = $('#glossCount'), letters = $('#glossLetters');
+  catEl.innerHTML = cats.map(c => `<button data-c="${esc(c)}"${c === 'All' ? ' class="on"' : ''}>${esc(c)}</button>`).join('');
+  const hi = (text) => { const t = esc(text); if (!q) return t; const i = text.toLowerCase().indexOf(q); if (i < 0) return t; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
+  const draw = () => {
+    const shown = rows.filter(r => (cat === 'All' || r[2] === cat) && (!q || r[0].toLowerCase().includes(q) || r[1].toLowerCase().includes(q)));
+    const groups = {}; for (const r of shown) { const L = /[a-z]/i.test(r[0][0]) ? r[0][0].toUpperCase() : '#'; (groups[L] = groups[L] || []).push(r); }
+    list.innerHTML = Object.entries(groups).map(([L, rs]) => `<h4 id="g-${L}">${L}</h4><dl>${rs.map(([t, d, c]) => `<div class="t"><dt>${hi(t)} <span>${esc(c)}</span></dt><dd>${hi(d)}</dd></div>`).join('')}</dl>`).join('') || '<p class="caption">No terms match. Try a shorter word.</p>';
+    letters.innerHTML = Object.keys(groups).map(L => `<a href="#g-${L}">${L}</a>`).join('');
+    count.textContent = `${shown.length} of ${rows.length} terms`;
+  };
+  catEl.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; $$('button', catEl).forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('#glossQ').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); draw(); });
+  addEventListener('claude:export', e => e.detail.setRows('#glossList', rows.map(([t, d, c]) => ({ Term: t, Meaning: d, Area: c }))));
+  draw();
+});
+
 // demos load after the text so the page reads instantly
 Promise.all([import('./d3.js'), import('./d2.js')]).then(start, e => { console.error(e); start(); });

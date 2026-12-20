@@ -330,7 +330,7 @@ register('lod', el => {
     ready,
     frame(dt, t) {
       if (!geos) return;
-      if (lodState.fly) { lodState.dist = 30 + Math.sin(t * 0.25) * 30; $('#lodDist').value = lodState.dist; }
+      if (lodState.fly) { lodState.dist = 30 - Math.cos(t * 0.22) * 30; $('#lodDist').value = lodState.dist; }
       const back = lodState.dist * 0.55;
       S.camera.position.set(Math.sin(t * 0.1) * 2, 2.6 + back * 0.1, 4 + back); S.camera.lookAt(0, 0, -30);
       let drawn = 0, full = 0; const per = [0, 0, 0, 0, 0];
@@ -398,15 +398,30 @@ const animState = { blend: 0, bones: true, skin: true };
 $('#animBlend').addEventListener('input', e => animState.blend = e.target.value / 100);
 animState.bones = toggle('#animBones', v => animState.bones = v);
 animState.skin = toggle('#animSkin', v => animState.skin = v);
+// The robot's rig also holds IK helpers (a root at the floor, foot targets and knee pole targets).
+// Drawing every parent link makes a tangle, so draw only the body's bones, and join each shin to its foot.
+const HELPERS = new Set(['Bone', 'PoleTargetL', 'PoleTargetR']);
 register('anim', el => {
-  const S = stage(el, { pos: [3.4, 1.8, 3.6], target: [0, 1, 0], orbit: true, shadows: true, fov: 38 });
+  const S = stage(el, { pos: [1.6, 1.5, 4.4], target: [0, 0.95, 0], orbit: true, shadows: true, fov: 38 });
   const H = hud(el); ground(S.scene, 3);
-  let R = null, walk, run, helper, meshes = [];
+  let R = null, walk, run, mats = [], pairs = [], joints = [], sticks, dots;
+  const up = new THREE.Vector3(0, 1, 0), pa = new THREE.Vector3(), pb = new THREE.Vector3(), mid = new THREE.Vector3(), dir = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), sc = new THREE.Vector3();
   const ready = robot(2).then(r => {
     R = r; S.scene.add(r.model);
     walk = r.act('Walking'); run = r.act('Running'); walk.play(); run.play();
-    helper = new THREE.SkeletonHelper(r.model); helper.material.linewidth = 2; helper.material.depthTest = false; helper.material.color = new THREE.Color(COL.sun); S.scene.add(helper);
-    r.model.traverse(n => { if (n.isMesh) meshes.push(n); });
+    // own copies of the materials so the skin can turn see-through here without affecting other demos
+    r.model.traverse(n => { if (n.isMesh) { n.material = n.material.clone(); n.material.transparent = true; mats.push(n.material); } });
+    const bones = []; r.model.traverse(n => { if (n.isBone && !HELPERS.has(n.name)) bones.push(n); });
+    const byName = Object.fromEntries(bones.map(b => [b.name, b]));
+    for (const b of bones) if (b.parent && b.parent.isBone && !HELPERS.has(b.parent.name) && !b.name.startsWith('Foot')) pairs.push([b.parent, b]);
+    if (byName.LowerLegL && byName.FootL) pairs.push([byName.LowerLegL, byName.FootL]);
+    if (byName.LowerLegR && byName.FootR) pairs.push([byName.LowerLegR, byName.FootR]);
+    joints = bones;
+    const top = { depthTest: false, transparent: true };
+    sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 1, 1, 6), new THREE.MeshBasicMaterial({ color: COL.sun, ...top }), pairs.length);
+    dots = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: COL.coral, ...top }), joints.length);
+    sticks.renderOrder = 10; dots.renderOrder = 11; sticks.frustumCulled = dots.frustumCulled = false;
+    S.scene.add(sticks, dots);
   });
   return {
     ready,
@@ -416,11 +431,24 @@ register('anim', el => {
       // keep the two cycles in step so feet don't skid while blending
       const wl = walk.getClip().duration, rl = run.getClip().duration, cyc = wl + (rl - wl) * b;
       walk.setEffectiveTimeScale(wl / cyc); run.setEffectiveTimeScale(rl / cyc);
-      R.mixer.update(dt); helper.visible = animState.bones; meshes.forEach(m => m.visible = animState.skin);
+      R.mixer.update(dt); R.model.updateMatrixWorld(true);
+      const xray = animState.bones && animState.skin;
+      mats.forEach(m => { m.opacity = xray ? 0.28 : 1; m.depthWrite = !xray; m.visible = animState.skin; });
+      sticks.visible = dots.visible = animState.bones;
+      if (animState.bones) {
+        pairs.forEach(([a, c], i) => {
+          a.getWorldPosition(pa); c.getWorldPosition(pb); dir.subVectors(pb, pa); const len = dir.length();
+          if (len < 1e-4) { m4.makeScale(0, 0, 0); sticks.setMatrixAt(i, m4); return; }
+          mid.addVectors(pa, pb).multiplyScalar(0.5); q.setFromUnitVectors(up, dir.divideScalar(len));
+          const w = Math.min(0.035, len * 0.18); sc.set(w, len, w); m4.compose(mid, q, sc); sticks.setMatrixAt(i, m4);
+        });
+        joints.forEach((j, i) => { j.getWorldPosition(pa); const r = /Middle|Index|Ring|Thumb/.test(j.name) ? 0.018 : 0.035; m4.compose(pa, q.identity(), sc.set(r, r, r)); dots.setMatrixAt(i, m4); });
+        sticks.instanceMatrix.needsUpdate = true; dots.instanceMatrix.needsUpdate = true;
+      }
       S.render();
-      H.textContent = `Bones: ${helper.bones.length}\nWalk ${Math.round((1 - b) * 100)}% · Run ${Math.round(b * 100)}%`;
+      H.textContent = `Bones: ${joints.length} (+3 IK helpers hidden)\nWalk ${Math.round((1 - b) * 100)}% · Run ${Math.round(b * 100)}%`;
     },
-    dispose() { helper && helper.dispose(); S.dispose(); }
+    dispose() { mats.forEach(m => m.dispose()); S.dispose(); }
   };
 }, { heavy: true });
 

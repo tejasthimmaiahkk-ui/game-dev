@@ -141,14 +141,14 @@ register('pool', el => {
       ctx.font = font(12); ctx.fillStyle = C.mute;
       ctx.fillText(poolState.mode === 'pool' ? 'Pool: 32 bullets made at load, reused' : 'No pool: each shot allocates, each hit leaves garbage', 14, 22);
       if (poolState.mode === 'pool') slots.forEach((s, i) => { ctx.fillStyle = s.on ? C.coral : '#1d4044'; rr(1, ctx, 14 + i * (sw + 3), y0, sw, 14, 3); });
-      else { ctx.fillStyle = '#1d4044'; rr(1, ctx, 14, y0, W * 0.6, 14, 4); ctx.fillStyle = heap > 80 ? C.coral : C.sun; rr(1, ctx, 14, y0, W * 0.6 * Math.min(1, heap / 100), 14, 4); ctx.fillStyle = C.ink; ctx.fillText('garbage on the heap', 18 + W * 0.6, y0 + 11); }
+      else { ctx.fillStyle = '#1d4044'; rr(1, ctx, 14, y0, W * 0.45, 14, 4); ctx.fillStyle = heap > 80 ? C.coral : C.sun; rr(1, ctx, 14, y0, W * 0.45 * Math.min(1, heap / 100), 14, 4); ctx.fillStyle = C.bg; ctx.font = font(11, 700); ctx.fillText('garbage on the heap', 20, y0 + 11); }
       // arena
       const top = y0 + 28, ah = Ht * 0.52 - top;
       ctx.fillStyle = '#0c2427'; ctx.fillRect(0, top, W, ah);
       ctx.fillStyle = C.aqua; rr(1, ctx, 10, top + ah / 2 - 10, 24, 20, 5);
       const draw = b => { ctx.fillStyle = C.coral; ctx.beginPath(); ctx.ellipse(b.x * W, top + b.y * ah, 9, 3.5, 0, 0, 7); ctx.fill(); };
       slots.filter(s => s.on).forEach(draw); live.forEach(draw);
-      if (stall > 0) { ctx.fillStyle = '#ff6c4f33'; ctx.fillRect(0, top, W, ah); ctx.fillStyle = C.ink; ctx.font = font(18, 700); ctx.fillText('Garbage collection pause: frame frozen', 16, top + ah / 2); }
+      if (stall > 0) { ctx.fillStyle = '#ff6c4f33'; ctx.fillRect(0, top, W, ah); ctx.fillStyle = C.ink; ctx.font = font(18, 700); ctx.textAlign = 'center'; ctx.fillText('Garbage collection pause: frame frozen', W / 2, top + ah / 2 + 6); ctx.textAlign = 'left'; }
       // frame-time graph
       const gy = Ht * 0.58, gh = Ht - gy - 14, sx = W / 140, mx = 130;
       ctx.strokeStyle = '#2c5a5c'; ctx.setLineDash([4, 4]); ctx.beginPath(); const ly = gy + gh - 16.7 / mx * gh; ctx.moveTo(0, ly); ctx.lineTo(W, ly); ctx.stroke(); ctx.setLineDash([]);
@@ -456,8 +456,8 @@ register('feedback', el => {
     a = [0]; b = [0]; changes = 0; let lead = 0;
     for (let i = 1; i <= 60; i++) {
       let ga = rnd(0.5, 1.5), gb = rnd(0.5, 1.5); const A = a[i - 1], B = b[i - 1], gap = (A - B) / Math.max(10, A + B);
-      if (fbState.k === 'pos') { ga *= 1 + gap * 1.6; gb *= 1 - gap * 1.6; }
-      if (fbState.k === 'neg') { ga *= 1 - gap * 3; gb *= 1 + gap * 3; }
+      if (fbState.k === 'pos') { ga *= Math.exp(gap * 2.8); gb *= Math.exp(-gap * 2.8); }
+      if (fbState.k === 'neg') { ga *= Math.exp(-gap * 2.5); gb *= Math.exp(gap * 2.5); }
       a.push(A + Math.max(0.05, ga)); b.push(B + Math.max(0.05, gb)); const l = Math.sign(a[i] - b[i]); if (l && lead && l !== lead) changes++; if (l) lead = l;
     }
     run = fbState.v; shown = 0;
