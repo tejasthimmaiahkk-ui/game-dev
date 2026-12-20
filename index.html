@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How games work</title>
+<meta name="claude:search" content="An illustrated, interactive field guide to how video games work, distilled from five game development books. Readers scroll through engine architecture, the game loop, rendering, physics, animation, code patterns and player experience, and play with live 3D demos such as level of detail, culling, instancing and state machines. Dark teal pages with coral highlights and a friendly robot model. Also a game dev course, cheat sheet or explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4eee2,#0b2124);--bg2:light-dark(#ebe2d1,#0f2b2f);--card:light-dark(#fffaf1,#12333780);
+--ink:light-dark(#0f2629,#f2ead9);--mute:light-dark(#4b5e5f,#a9bfbd);--line:light-dark(#d6cbb6,#24494d);
+--acc:light-dark(#d9452a,#ff6c4f);--aqua:light-dark(#137f75,#6fd6c8);--sun:light-dark(#b07a00,#ffc857);
+--stage:#081a1d;--stageInk:#e9f2ef}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1,h2,h3{line-height:1.08;margin:0 0 .5em;font-weight:800;letter-spacing:-.01em}
+h1{font-size:clamp(40px,6.4vw,76px)}
+h2{font-size:clamp(30px,4vw,46px)}
+h3{font-size:clamp(22px,2.4vw,28px);font-weight:700}
+p{margin:0 0 1em;max-width:68ch}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+/* nav */
+nav.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:18px;height:60px}
+.brand{flex:none;font-weight:800;font-size:18px;white-space:nowrap;color:var(--ink);text-decoration:none;display:flex;gap:8px;align-items:center}
+.brand i{width:14px;height:14px;background:var(--acc);border-radius:4px;transform:rotate(45deg);display:inline-block}
+.scroll{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.scroll a{flex:none;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:999px}
+.scroll a:hover,.scroll a.on{color:var(--ink);background:var(--bg2)}
+/* hero */
+.hero{background:var(--stage);color:var(--stageInk);position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:center;min-height:min(86vh,760px);padding-top:40px;padding-bottom:40px}
+.hero p{color:#bcd3cf;font-size:19px}
+.hero h1 span{color:#ff6c4f}
+.hero .stage{height:min(70vh,620px);border-radius:0;background:radial-gradient(ellipse at 50% 60%,#14403f 0,#081a1d 70%)}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pill{font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid #2c5a5c;color:#cfe3df}
+.hero .note{font-size:13px;color:#86a5a1;margin-top:14px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero .stage{height:56vh}}
+/* parts */
+section.part{padding:72px 0 24px;border-top:1px solid var(--line)}
+.part-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:28px}
+.part-head .num{font-size:15px;font-weight:700;color:var(--acc);margin-bottom:8px}
+.src{font-size:14px;color:var(--mute)}
+.src b{color:var(--ink);font-weight:600}
+@media(max-width:860px){.part-head{grid-template-columns:minmax(0,1fr)}}
+.concept{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:32px;padding:36px 0;border-top:1px dashed var(--line)}
+.concept.flip{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.concept.flip .demo{order:-1}
+.concept.wide{grid-template-columns:minmax(0,1fr)}
+@media(max-width:900px){.concept,.concept.flip{grid-template-columns:minmax(0,1fr)}.concept.flip .demo{order:0}}
+.kv{display:grid;gap:10px;margin:14px 0}
+.kv div{padding:12px 14px;border-radius:12px;background:var(--bg2)}
+.kv b{display:block;font-size:14px;color:var(--aqua);margin-bottom:2px}
+.kv p{margin:0;font-size:16px}
+.tip{border-left:3px solid var(--acc);padding:6px 0 6px 14px;font-size:15.5px;color:var(--mute);margin:12px 0}
+.tip b{color:var(--ink)}
+/* demo stage */
+.demo{display:flex;flex-direction:column;gap:10px}
+.stage{position:relative;background:var(--stage);border-radius:16px;overflow:hidden;color:var(--stageInk);min-height:340px;aspect-ratio:16/11}
+.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.stage .hud{position:absolute;left:10px;top:10px;background:#081a1dc4;padding:6px 9px;border-radius:8px;font:500 13px/1.45 "JetBrains Mono",monospace;color:#cfe8e3;pointer-events:none;text-shadow:0 1px 2px #000a;white-space:pre}
+.stage .hud.r{left:auto;right:10px;text-align:right}.stage .hud:empty{display:none}
+.stage .load{position:absolute;inset:0;display:grid;place-items:center;color:#7fa7a1;font-size:14px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl label{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+button,.seg button{font:600 15px Archivo,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--aqua)}
+button.on,button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;background:var(--card);flex-wrap:wrap}
+.seg button{border:0;min-height:40px;padding:0 12px;font-size:14px}
+input[type=range]{accent-color:var(--acc);width:min(220px,100%);height:44px}
+select{font:16px Archivo;min-height:44px;border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.caption{font-size:14px;color:var(--mute);margin:0}
+/* layer diagram */
+.layers{display:grid;gap:6px}
+.layer{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:6px}
+.layer button{min-height:48px;font-size:14px;text-align:center;padding:6px 8px;line-height:1.2;border-radius:10px}
+.layer.l0 button{background:light-dark(#d9d0bf,#1b3a3d)}
+.layer.l1 button{background:light-dark(#e6dccb,#173f40)}
+.layer.l2 button{background:light-dark(#efe6d6,#1a4a48)}
+.layer.l3 button{background:light-dark(#f7efe0,#20524e)}
+.layer.l4 button{background:light-dark(#ffe0d6,#5a2a22)}
+.layer button.on{outline:3px solid var(--acc);color:var(--ink)}
+.infobox{background:var(--bg2);border-radius:14px;padding:16px 18px;min-height:150px}
+.infobox h4{margin:0 0 6px;font-size:19px}
+.infobox p{font-size:16px;margin:0 0 .6em}
+/* flow steps */
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:16px 0}
+.steps div{flex:1 1 150px;background:var(--bg2);border-radius:12px;padding:12px;font-size:15px;position:relative}
+.steps div b{display:block;color:var(--acc);font-size:14px}
+/* pattern cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{background:var(--bg2);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.card h4{margin:0;font-size:19px}
+.card .k{font-size:13px;font-weight:700;color:var(--aqua)}
+.card p{font-size:15.5px;margin:0}
+.card .g{font-size:14px;color:var(--mute);margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+/* bars */
+.bar{height:36px;border-radius:8px;background:var(--bg2);display:flex;overflow:hidden;position:relative}
+.bar span{display:grid;place-items:center;font-size:12px;font-weight:700;color:#0b2124;white-space:nowrap;overflow:hidden;transition:width .2s}
+.bar .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--acc)}
+/* tetrad */
+.tetrad svg{width:100%;height:auto;max-height:420px}
+.tetrad .node{cursor:pointer}
+.tetrad .node rect{fill:var(--bg2);stroke:var(--line);stroke-width:2}
+.tetrad .node.on rect{fill:var(--acc);stroke:var(--acc)}
+.tetrad .node text{fill:var(--ink);font:700 16px Archivo;text-anchor:middle}
+.tetrad .node.on text{fill:#fff}
+/* lens card */
+.lens{background:var(--stage);color:var(--stageInk);border-radius:18px;padding:26px;min-height:240px;display:flex;flex-direction:column;gap:10px;justify-content:center;position:relative;overflow:hidden}
+.lens .n{font:500 13px "JetBrains Mono";color:#7fd3c7}
+.lens h4{font-size:28px;margin:0}
+.lens p{color:#c4d8d4;margin:0}
+.lens:after{content:"";position:absolute;right:-60px;bottom:-60px;width:200px;height:200px;border-radius:40px;background:#ff6c4f22;transform:rotate(30deg)}
+/* table */
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.diag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px}
+@media(max-width:800px){.diag{grid-template-columns:minmax(0,1fr)}}
+.diag .opts{display:grid;gap:8px}
+.diag .opts button{text-align:left;padding:10px 14px;line-height:1.3}
+.fix{display:grid;gap:8px}
+.fix div{background:var(--bg2);border-radius:12px;padding:12px 14px;font-size:15.5px}
+.fix b{color:var(--acc)}
+footer{background:var(--stage);color:#a9c3bf;padding:48px 0;margin-top:60px;font-size:15px}
+footer h3{color:#f2ead9}
+footer a{color:#ff8c73}
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:22px 0}
+.book{background:var(--bg2);border-radius:14px;padding:14px;font-size:15px}
+.book b{display:block;font-size:16px}
+.book span{color:var(--mute);font-size:14px}
+.pre{white-space:pre-line}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:600px){body{font-size:16px}.brand span{display:none}.stage .hud{font-size:11px}.stage .hud.r{top:auto;bottom:10px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stage{aspect-ratio:4/3.4}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+<a class="brand" href="#top" aria-label="How games work"><i></i><span>How games work</span></a>
+<div class="scroll" id="navlinks">
+<a href="#engine">Engine</a><a href="#loop">Game loop</a><a href="#rendering">Rendering</a><a href="#systems">Systems</a><a href="#patterns">Code patterns</a><a href="#experience">Player experience</a><a href="#optimize">Optimize</a>
+</div></div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+<div>
+<h1>How games <span>actually work</span></h1>
+<p>A field guide to the ideas behind every game, from the engine's layers to the feeling of a perfect jump. It's built for someone who directs the work and lets AI agents write the code: what each system does, why it exists, what it costs, and how to ask for it.</p>
+<p>Every section has a live demo you can poke. The robot here is the same free model used all the way down.</p>
+<div class="pills"><span class="pill">Engine architecture</span><span class="pill">Rendering &amp; LOD</span><span class="pill">Physics &amp; animation</span><span class="pill">19 code patterns</span><span class="pill">Player experience</span><span class="pill">Mobile optimization</span></div>
+<p class="note">Drag to orbit. Tap a move to play it.</p>
+<div class="ctrl" id="heroCtrl" style="margin-top:10px"></div>
+</div>
+<div class="stage" data-demo="hero"><div class="load">Loading the robot…</div></div>
+</div></header>
+
+<main>
+<!-- ================= ENGINE ================= -->
+<section class="part" id="engine"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 1</div><h2>An engine is a stack of services</h2></div>
+<div><p>A game engine is the shared machinery under every game: it talks to the hardware, loads assets, draws frames, simulates physics, plays sound and runs your gameplay rules. It's built in layers, and each layer only leans on the ones beneath it.</p><p class="src">From <b>Game Engine Architecture</b> (Gregory) and <b>Game Programming Patterns</b> (Nystrom)</p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>The runtime architecture</h3>
+<p>Read it bottom to top. The lower layers hide the differences between phones, consoles and PCs. The middle layers are general services any game needs. Only the top layer knows it's <em>your</em> game. Tap any block.</p>
+<div class="kv">
+<div><b>Why layers matter</b><p>A rule like "gameplay never talks to the GPU directly" keeps a project portable and lets one part change without breaking the rest. Godot, Unity and Unreal all follow this shape.</p></div>
+<div><b>Your role</b><p>When an agent adds a feature, ask which layer it belongs in. Gameplay code that reaches down into rendering or platform code is a warning sign.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="layers" id="layers"></div>
+<div class="infobox" id="layerInfo" aria-live="polite"></div>
+</div>
+</div>
+
+<div class="concept wide">
+<div>
+<h3>The asset pipeline: from artist's file to the running game</h3>
+<p>Games don't load the files artists make. A pipeline of tools converts every model, texture and sound into a format the engine can load fast on the target device. Most "it looks wrong on the phone" problems start here.</p>
+<div class="steps">
+<div><b>1 · Create</b>Blender, Substance, Photoshop, audio tools. Source files are big and flexible.</div>
+<div><b>2 · Export</b>glTF / FBX / PNG / WAV. A common exchange format.</div>
+<div><b>3 · Import &amp; cook</b>The engine compresses textures (ASTC, ETC2), generates mipmaps and LODs, builds collision shapes.</div>
+<div><b>4 · Package</b>Assets are bundled per platform, sometimes split into downloadable chunks.</div>
+<div><b>5 · Resource manager</b>At runtime it loads each asset once, shares it, counts users and frees it when nothing needs it.</div>
+<div><b>6 · Stream</b>Big worlds load nearby chunks in the background so play never stops.</div>
+</div>
+<p class="tip"><b>In Godot:</b> the Import dock is step 3. Each asset gets an <code>.import</code> setting (compression mode, mipmaps, LOD generation), and <code>ResourceLoader</code> is the resource manager. Changing import settings is often the cheapest optimization there is.</p>
+</div>
+</div>
+</div></section>
+
+<!-- ================= GAME LOOP ================= -->
+<section class="part" id="loop"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 2</div><h2>The game loop: a heartbeat sixty times a second</h2></div>
+<div><p>A movie plays frames that already exist. A game has to invent every frame on the spot: read input, advance the simulation, draw the result, repeat. That cycle is the game loop, and its timing decides how smooth a game feels.</p><p class="src">From <b>Game Programming Patterns</b> (Game Loop, Update Method, Double Buffer) and the <b>Optimization Quick Reference</b></p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Fixed versus variable time steps</h3>
+<p>Devices run at different speeds, and a single frame can hitch. The loop has to decide how far to move the world each frame.</p>
+<div class="kv">
+<div><b>Variable step</b><p>Move by however much time passed. Simple, but a long hitch makes things teleport or tunnel through walls, and physics behaves slightly differently on every device.</p></div>
+<div><b>Fixed step</b><p>Always simulate in equal slices (say 1/60 s), running several slices to catch up after a slow frame. Deterministic and stable, which is why physics engines use it.</p></div>
+<div><b>Fixed step + interpolation</b><p>Draw a blend between the last two simulation states. You get stable physics and silky motion even when the screen refresh doesn't match the simulation rate.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> <code>_physics_process</code> is the fixed step (60 per second by default) and <code>_process</code> runs once per drawn frame. Recent Godot 4 versions add physics interpolation as a project setting.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="loop" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><div class="seg" id="loopMode"><button data-m="var" class="on">Variable</button><button data-m="fix">Fixed</button><button data-m="interp">Fixed + interpolation</button></div></div>
+<div class="ctrl"><label>Screen rate <input type="range" id="loopFps" min="8" max="60" value="60"></label><button id="loopHitch">Cause a hitch</button></div>
+<p class="caption">Three balls share the same rules. Lower the screen rate or cause a hitch and watch the variable one skip through the wall.</p>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>The frame budget</h3>
+<p>At 60 FPS every frame gets 16.67 ms; at 30 FPS, 33.33 ms. The CPU prepares the frame (input, gameplay, physics, animation, building draw calls) and the GPU draws it. They work in parallel, so the slower of the two sets your frame rate.</p>
+<div class="kv">
+<div><b>Read two numbers, not one</b><p>FPS alone can't tell you what to fix. If CPU time is over budget, cut draw calls and gameplay work. If GPU time is over, cut pixels, overdraw and triangles.</p></div>
+<div><b>Mobile reality</b><p>Phones throttle when hot, so leave headroom. A game that just fits 16.6 ms in the first minute won't after ten.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="infobox" style="min-height:auto">
+<h4 id="budgetTitle">60 FPS: within budget</h4>
+<p class="caption">CPU timeline</p><div class="bar" id="cpuBar"></div>
+<p class="caption" style="margin-top:10px">GPU timeline</p><div class="bar" id="gpuBar"></div>
+</div>
+<div class="grid" id="budgetSliders" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))"></div>
+<div class="ctrl"><div class="seg" id="budgetTarget"><button data-t="16.67" class="on">60 FPS target</button><button data-t="33.33">30 FPS target</button></div></div>
+</div>
+</div>
+</div></section>
+
+<!-- ================= RENDERING ================= -->
+<section class="part" id="rendering"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 3</div><h2>Rendering: turning triangles into pixels</h2></div>
+<div><p>Everything you see is triangles. The renderer's job is to decide which triangles matter this frame, send them to the GPU as cheaply as possible, and shade the pixels they cover. Almost every graphics optimization is a way of doing less of one of those three things.</p><p class="src">From the <b>Optimization Quick Reference</b> and <b>Game Engine Architecture</b></p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>The pipeline, stage by stage</h3>
+<p>The same model passes through the same stages every frame. Step through them.</p>
+<div class="infobox" id="pipeInfo" aria-live="polite"></div>
+<p class="tip"><b>Why it matters:</b> cost lives in different stages. Too many vertices load the vertex stage, big or layered surfaces load the pixel stage, and too many separate objects load the CPU before the GPU even starts.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="pipeline"></div>
+<div class="ctrl"><div class="seg" id="pipeSeg"></div></div>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Draw calls, batching and instancing</h3>
+<p>A <b>draw call</b> is the CPU telling the GPU "draw this mesh with this material". Each one carries overhead, so a thousand small objects can choke the CPU even when the GPU is bored.</p>
+<div class="kv">
+<div><b>Batching</b><p>Merge meshes that share a material into one. Great for static props. Costs extra memory, since the merged copy is stored.</p></div>
+<div><b>GPU instancing</b><p>Send one mesh plus a list of positions: thousands of copies, one call. Perfect for grass, rocks, crowds and bullets. Copies must share mesh and material.</p></div>
+<div><b>Texture atlasing</b><p>Pack many small textures into one sheet so different objects can share a material and batch together.</p></div>
+</div>
+<p class="tip"><b>Ask your agent:</b> "Use a MultiMeshInstance3D for the scattered debris" (Godot's instancing), and "share one material across these props".</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="drawcalls"></div>
+<div class="ctrl"><div class="seg" id="dcMode"><button data-m="sep" class="on">Separate meshes</button><button data-m="inst">Instanced</button><button data-m="merge">Batched</button></div></div>
+<div class="ctrl"><label>Objects <input type="range" id="dcCount" min="100" max="4000" step="100" value="1500"></label></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Culling: don't draw what nobody can see</h3>
+<p>The cheapest triangle is the one you never send. Culling throws work away before it reaches the GPU.</p>
+<div class="kv">
+<div><b>Frustum culling</b><p>Skip anything outside the camera's view cone. Nearly free and always on.</p></div>
+<div><b>Occlusion culling</b><p>Skip things hidden behind walls or hills. Huge wins in cities and interiors, at the price of baked visibility data or runtime checks that can cause a little pop-in.</p></div>
+<div><b>Backface and distance culling</b><p>Skip triangles facing away (halves the work on closed models), and hide small props past a set distance.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> frustum culling is automatic. Occlusion culling needs <code>OccluderInstance3D</code> nodes and the project setting turned on. Distance culling is each node's visibility range.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="culling"></div>
+<div class="ctrl"><button id="cullFr" aria-pressed="true">Frustum culling</button><button id="cullOc" aria-pressed="false">Occlusion culling</button></div>
+<p class="caption">Big view: the world from above, with the player's camera cone. Inset: what the player sees. Coral objects get drawn; grey ones are skipped.</p>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Level of detail (LOD)</h3>
+<p>A model 50 metres away covers a few dozen pixels, yet a full-detail mesh still pushes thousands of triangles through the GPU, many smaller than a pixel. LOD swaps in simpler versions of the same model as it gets farther away.</p>
+<div class="kv">
+<div><b>How it works</b><p>Artists or an automatic simplifier make 3 to 5 versions of a mesh. Each frame the engine picks one by distance or by how many screen pixels the object covers. The farthest level can be a flat "impostor" card.</p></div>
+<div><b>The cost</b><p>More memory and disk for the extra meshes, and a visible "pop" when levels switch. Cross-fading or dithering hides the pop.</p></div>
+</div>
+<p class="tip"><b>In Godot 4:</b> meshes get automatic LODs on import, picked by screen size. Visibility ranges with fade handle hand-made LODs and impostors.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="lod"></div>
+<div class="ctrl"><button id="lodColor" aria-pressed="true">Colour by LOD</button><button id="lodWire" aria-pressed="false">Wireframe</button><button id="lodOff" aria-pressed="false">Turn LOD off</button></div>
+<div class="ctrl"><label>Camera distance <input type="range" id="lodDist" min="0" max="100" value="22"></label><button id="lodFly" aria-pressed="true">Auto fly</button></div>
+<p class="caption">Same CC0 model, five detail levels. Rings: coral full detail, then sun, aqua, blue, and grey impostor cards.</p>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Textures, mipmaps and compression</h3>
+<p>Textures usually eat more memory than anything else in a mobile game, and how they're sampled decides whether distant surfaces look clean or sparkle.</p>
+<div class="kv">
+<div><b>Mipmaps</b><p>Pre-shrunk copies of a texture at half, quarter, eighth size. Far-away surfaces read the small copy, which removes shimmering and saves bandwidth. Costs about 33% more memory. Skip them for crisp UI and pixel art.</p></div>
+<div><b>GPU compression</b><p>ASTC, ETC2 and BCn stay compressed inside GPU memory: 4 to 8 times smaller and faster to sample. Can show slight blockiness on smooth gradients.</p></div>
+<div><b>Channel packing (ORM)</b><p>Store three greyscale maps (ambient occlusion, roughness, metallic) in the red, green and blue of one image. One file and one read instead of three.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="mipmaps"></div>
+<div class="ctrl"><button id="mipOn" aria-pressed="true">Mipmaps on</button><button id="mipChain" aria-pressed="false">Show which mip level is used</button></div>
+<p class="caption">A checkerboard floor stretching away. Turn mipmaps off and watch the far end crawl and sparkle as the camera drifts.</p>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Overdraw and fill rate</h3>
+<p>The GPU shades every pixel of every surface it draws, even ones later covered up. When transparent layers stack (smoke, foliage cards, UI panels), the same pixel gets shaded many times. Mobile GPUs feel this first.</p>
+<div class="kv">
+<div><b>Fixes</b><p>Fewer, smaller particles; foliage cut tightly to the leaf shape instead of square cards; draw opaque things front to back so hidden pixels are rejected early; keep fragment shaders simple.</p></div>
+<div><b>Lighting cost</b><p>Baked lighting (lightmaps) precomputes shadows and bounce light into textures, giving rich light for almost nothing at runtime, but only for things that don't move.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> the viewport's Overdraw debug draw mode shows exactly this heat map, and <code>LightmapGI</code> bakes static light.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="overdraw"></div>
+<div class="ctrl"><button id="odView" aria-pressed="true">Overdraw view</button><label>Particles <input type="range" id="odCount" min="10" max="400" value="140"></label><label>Size <input type="range" id="odSize" min="10" max="120" value="60"></label></div>
+</div>
+</div>
+</div></section>
+
+<!-- ================= SYSTEMS ================= -->
+<section class="part" id="systems"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 4</div><h2>Simulation systems: physics, space, animation, memory</h2></div>
+<div><p>Under the picture, the engine runs a simulation: who touches whom, where things are, how bodies move and where memory goes. These systems decide whether a game feels solid and runs smoothly for an hour.</p><p class="src">From <b>Game Engine Architecture</b>, <b>Game Programming Patterns</b> (Spatial Partition, Object Pool) and the <b>Optimization Quick Reference</b></p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Collision and spatial partitioning</h3>
+<p>To find which things touch, the naive way compares every object with every other: 100 objects means 4,950 checks, 1,000 means about half a million. Spatial partitioning sorts objects by location so each one only checks its neighbours.</p>
+<div class="kv">
+<div><b>Broad phase, then narrow phase</b><p>Physics engines first use cheap boxes and a spatial structure to find pairs that <em>might</em> touch (broad phase), then run exact shape tests only on those (narrow phase).</p></div>
+<div><b>Grid vs tree</b><p>A uniform grid is simple and great when objects are evenly spread. A quadtree (2D) or octree (3D) adapts, splitting busy areas finely and leaving empty areas coarse. Trees cost upkeep when thousands of things move every frame.</p></div>
+</div>
+<p class="tip"><b>Also used for:</b> AI line of sight, "nearest enemy", audio, and culling. Godot's physics server does this for you; it matters when an agent writes custom "find nearby" code.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="spatial"></div>
+<div class="ctrl"><div class="seg" id="spMode"><button data-m="brute">Check all pairs</button><button data-m="grid" class="on">Grid</button><button data-m="quad">Quadtree</button></div><label>Objects <input type="range" id="spCount" min="50" max="800" step="10" value="300"></label></div>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Skeletal animation and blending</h3>
+<p>Characters aren't animated vertex by vertex. A hidden skeleton of bones is animated, and each vertex follows the bones it is "skinned" to. One walk clip can drive any mesh that shares the skeleton.</p>
+<div class="kv">
+<div><b>Clips and blending</b><p>Animators make short clips (idle, walk, run). The engine blends between them by weight, so a character can ease from walk into run with no hand-made in-between.</p></div>
+<div><b>Blend spaces &amp; layers</b><p>Speed picks the walk/run mix; a second layer can wave the arms while the legs keep running.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> <code>AnimationPlayer</code> holds clips; <code>AnimationTree</code> blends them with blend spaces and state machines.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="anim"></div>
+<div class="ctrl"><label>Walk ↔ Run blend <input type="range" id="animBlend" min="0" max="100" value="0"></label><button id="animBones" aria-pressed="true">Show skeleton</button><button id="animSkin" aria-pressed="true">Show skin</button></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Memory: object pools and garbage</h3>
+<p>Creating and destroying objects mid-fight is slow, and in languages with garbage collection (GDScript, C#) the leftovers pile up until the runtime pauses to clean them. That pause is a stutter right when the action peaks.</p>
+<div class="kv">
+<div><b>Object pool</b><p>Create a fixed set of bullets, enemies or effects at load time. "Spawning" switches one on; "destroying" switches it off and returns it to the pool. Steady memory, no spikes.</p></div>
+<div><b>The trade-off</b><p>Memory is reserved even when unused, and every reused object must be fully reset or old state leaks into the new one.</p></div>
+</div>
+<p class="tip"><b>Ask your agent:</b> "Pool the projectiles and hit effects; no instancing or freeing nodes during combat; avoid allocating arrays or strings inside per-frame functions."</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="pool"></div>
+<div class="ctrl"><div class="seg" id="poolMode"><button data-m="alloc" class="on">Spawn &amp; destroy</button><button data-m="pool">Object pool</button></div><button id="poolFire" aria-pressed="true">Auto fire</button></div>
+<p class="caption">Top: the bullet pool's slots. Bottom: frame time. Spawning fresh objects builds up garbage until a collection stalls the frame.</p>
+</div>
+</div>
+
+<div class="concept wide">
+<div class="grid">
+<div class="card"><div class="k">Input</div><h4>Human interface devices</h4><p>Touch, pads and keyboards are read once per frame into a snapshot. Gameplay asks for actions like "jump", never raw buttons, so controls can be remapped and touch can stand in for a pad.</p><div class="g">Godot: Input Map actions.</div></div>
+<div class="card"><div class="k">Audio</div><h4>The audio engine</h4><p>Mixes dozens of sounds into buses (music, effects, voice), places them in 3D, and limits how many play at once. Sound is half of game feel.</p><div class="g">Godot: audio buses and AudioStreamPlayer3D.</div></div>
+<div class="card"><div class="k">Online</div><h4>Networking</h4><p>Clients predict their own movement to hide lag while a server keeps the true state and corrects drift. Every multiplayer design is a trade between fairness, latency and cost.</p><div class="g">Godot: MultiplayerSpawner and MultiplayerSynchronizer.</div></div>
+<div class="card"><div class="k">Tools</div><h4>Debug and profiling</h4><p>On-screen stats, profilers and debug drawing are part of the engine, not extras. You can't fix what you can't measure.</p><div class="g">Godot: the Profiler, Monitors and Visual Profiler tabs.</div></div>
+</div>
+</div>
+</div></section>
+
+<!-- ================= PATTERNS ================= -->
+<section class="part" id="patterns"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 5</div><h2>Code patterns: how game code stays sane</h2></div>
+<div><p>You don't need to write these, but knowing their names lets you steer an agent and review its plan. Each is a proven answer to a problem every game hits: input, events, behaviour, change and speed.</p><p class="src">From <b>Game Programming Patterns</b> (Nystrom), all 19 patterns</p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>State machines</h3>
+<p>A character is always in exactly one state (idle, walking, jumping, dead), and each state decides which inputs it responds to and where it can go next. This kills a whole family of bugs, such as jumping while already in the air or attacking while dead.</p>
+<div class="kv">
+<div><b>Hierarchical and pushdown</b><p>States can share a parent ("on ground" covers idle, walk and run), and a stack lets a state return to whatever came before, like firing then resuming the run.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> <code>AnimationTree</code> has a visual state machine for animation; gameplay state is often a node per state. Ask your agent to draw the state diagram before writing code.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="fsm"></div>
+<div class="ctrl" id="fsmBtns"></div>
+<p class="caption" id="fsmLog">Press an input. Inputs the current state doesn't accept are ignored, on purpose.</p>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Command: actions as objects</h3>
+<p>Instead of input directly moving the player, each action becomes a small "command" record: <em>move left</em>, <em>jump</em>. Records can be remapped to any button, given to an AI to drive the same character, stored for replays, sent over the network, and undone.</p>
+<p class="tip"><b>Where you'll meet it:</b> undo in level editors, turn-based games, replays, input rebinding.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="command" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><button data-c="L">← Left</button><button data-c="U">↑ Up</button><button data-c="D">↓ Down</button><button data-c="R">→ Right</button><button id="cmdUndo">Undo</button><button id="cmdRedo">Redo</button><button id="cmdReplay">Replay all</button></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Observer and event queue</h3>
+<p>When an enemy dies, the score, sound, achievements and quest log all care. Rather than the enemy calling each of them (and knowing about them all), it announces "enemy died" and whoever is listening reacts.</p>
+<div class="kv">
+<div><b>Observer</b><p>Listeners subscribe to an event and run immediately when it fires.</p></div>
+<div><b>Event queue</b><p>Events wait in a queue and are handled later, in order. This spreads work across frames and stops one event from setting off a chain of others in the middle of a calculation.</p></div>
+</div>
+<p class="tip"><b>In Godot:</b> signals are the observer pattern. Deferred calls and signals connected as deferred act like a queue.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="observer" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><div class="seg" id="obsMode"><button data-m="obs" class="on">Observer (instant)</button><button data-m="queue">Event queue</button></div><button id="obsFire">Enemy dies</button><button id="obsBurst">10 at once</button></div>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Components: build things from parts</h3>
+<p>Instead of a deep family tree of classes (Character → Enemy → FlyingEnemy → FlyingShootingEnemy…), an entity is a container you fill with parts: a sprite, physics, health, AI, input. Mix parts to make new things without new code.</p>
+<p class="tip"><b>In Godot:</b> scenes made of child nodes are this idea. A <code>HealthComponent</code> node you can drop onto anything is a common, healthy pattern.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="components" style="aspect-ratio:16/10"></div>
+<div class="ctrl" id="compBtns"></div>
+</div>
+</div>
+
+<div class="concept wide">
+<h3>The rest of the toolkit</h3>
+<p>Every pattern from the book in one line, grouped by the problem it solves.</p>
+<div class="grid" id="patternCards"></div>
+</div>
+</div></section>
+
+<!-- ================= EXPERIENCE ================= -->
+<section class="part" id="experience"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 6</div><h2>Player experience: the game is what the player feels</h2></div>
+<div><p>Players never experience your code or even your rules directly. They experience moments: tension, mastery, surprise, pride. Design is the craft of building systems that reliably cause those moments. This part is the heart of the two design books.</p><p class="src">From <b>Designing Games</b> (Sylvester) and <b>The Art of Game Design: A Book of Lenses</b> (Schell)</p></div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Games are engines of experience</h3>
+<p>Sylvester's core idea: a game is a machine that produces emotional experiences. Its parts are <b>mechanics</b> (the rules), their <b>fiction</b> (what the rules are dressed as), and the player's own decisions. Emotions come from <b>triggers</b>: changes in things people care about, like danger, gain, loss, status, discovery or mastery.</p>
+<p>Schell gives the same idea a frame: the <b>elemental tetrad</b>. Every game is made of four elements that must support one theme. Tap each.</p>
+<div class="kv"><div><b>Emergence</b><p>The richest experiences aren't scripted. Simple interacting rules generate stories no designer wrote, and players' minds fill in meaning (apophenia: seeing patterns and intent in randomness).</p></div></div>
+</div>
+<div class="demo tetrad">
+<svg viewBox="0 0 400 330" id="tetrad" role="group" aria-label="Elemental tetrad"></svg>
+<div class="infobox" id="tetInfo" aria-live="polite"></div>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Flow: the channel between boredom and anxiety</h3>
+<p>Flow is total absorption: time disappears and the player just plays. It happens when challenge keeps pace with skill. Too hard and they're anxious; too easy and they're bored. Since skill grows, challenge must grow too.</p>
+<div class="kv">
+<div><b>Rhythm, not a ramp</b><p>A steady climb is tiring. The best curves climb, then give a breather where the player feels powerful, then climb again.</p></div>
+<div><b>Skill range and elastic challenge</b><p>Players differ. Challenges with degrees of success (stars, par times, optional hard routes) let novices and experts each find their own channel.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="flow"></div>
+<div class="ctrl"><div class="seg" id="flowSeg"><button data-k="flat">Never gets harder</button><button data-k="steep">Too steep</button><button data-k="wave" class="on">Rise and rest</button></div></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Interest curves</h3>
+<p>Plot how gripping an experience is over time and good ones share a shape: a strong hook, a dip, rising peaks with rests between, a climax, then a short resolution. It works for a whole game, a level, or a single fight. Drag the points.</p>
+<p class="tip"><b>Use it:</b> after a playtest, sketch the interest curve you saw on players' faces. Flat stretches are where they put the phone down.</p>
+</div>
+<div class="demo">
+<div class="stage" data-demo="interest" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><button id="intIdeal">Show a classic shape</button><button id="intFlat">Reset to flat</button></div>
+<p class="caption" id="intRead"></p>
+</div>
+</div>
+
+<div class="concept flip">
+<div>
+<h3>Game feel and "juice"</h3>
+<p>The same action can feel limp or fantastic depending on feedback. Schell calls a responsive interface "juicy": every input gets an immediate, generous reaction. None of it changes the rules; all of it changes how the game feels.</p>
+<div class="kv">
+<div><b>The loop of interaction</b><p>Input → the game reacts → the player perceives it → decides again. Every link in that loop needs to be instant and clear.</p></div>
+<div><b>Ingredients</b><p>Screen shake, hit-stop (a frozen frame on impact), squash and stretch, particles, flashes, sound, easing. Use them in proportion; too much becomes noise.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="juice" style="aspect-ratio:16/10"></div>
+<div class="ctrl" id="juiceBtns"></div>
+<p class="caption">Tap the stage to fire. Turn ingredients on one at a time.</p>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Decisions, balance and feedback loops</h3>
+<p>Interesting decisions have no obvious right answer. If one strategy always wins (a <b>dominant strategy</b>) the choice disappears. Balance is keeping options attractive in different situations.</p>
+<div class="kv">
+<div><b>Positive feedback</b><p>The leader gets stronger: winning gives resources that make winning easier. Ends games decisively but can make comebacks hopeless.</p></div>
+<div><b>Negative feedback</b><p>The trailer gets help (catch-up items, rubber-banding). Keeps games close and tense, but can make an early lead feel pointless.</p></div>
+</div>
+</div>
+<div class="demo">
+<div class="stage" data-demo="feedback" style="aspect-ratio:16/10"></div>
+<div class="ctrl"><div class="seg" id="fbSeg"><button data-k="none">No feedback</button><button data-k="pos" class="on">Positive</button><button data-k="neg">Negative</button></div><button id="fbRun">Play again</button></div>
+</div>
+</div>
+
+<div class="concept wide">
+<h3>Motivation, fulfilment and the rest of the craft</h3>
+<div class="grid">
+<div class="card"><div class="k">Motivation vs fulfilment</div><h4>Wanting isn't enjoying</h4><p>Reward schedules (loot drops, daily streaks) can make people keep playing without enjoying it. Sylvester separates compulsion from real fulfilment; aim for players who leave satisfied, not just hooked.</p></div>
+<div class="card"><div class="k">Intrinsic vs extrinsic</div><h4>Play for its own sake</h4><p>Intrinsic rewards (mastery, curiosity, expression, friends) last. Extrinsic ones (points, badges) work best when they point at intrinsic ones.</p></div>
+<div class="card"><div class="k">Elegance</div><h4>Depth from few rules</h4><p>An elegant mechanic creates many situations from little rulebook. Every rule costs learning time, screen space and dev time; keep the ones that pay for themselves.</p></div>
+<div class="card"><div class="k">Skill</div><h4>Manual, situational, mental</h4><p>Good games keep reinventing what the player is good at: first aiming, then reading situations, then out-thinking opponents.</p></div>
+<div class="card"><div class="k">Narrative</div><h4>Indirect control</h4><p>Players hate being forced. Guide them with goals, constraints, interface, visual design and characters instead, so the story you want feels like their choice.</p></div>
+<div class="card"><div class="k">Interface</div><h4>Clarity first</h4><p>The player must read the game state at a glance. Show important information redundantly (shape, colour, sound), cut noise, and make every control's result obvious.</p></div>
+<div class="card"><div class="k">Multiplayer</div><h4>Other people are content</h4><p>Social play brings rivalry, cooperation and community; it also needs fair matching, comeback chances and tools against griefing.</p></div>
+<div class="card"><div class="k">Process</div><h4>The rule of the loop</h4><p>The more times you test and improve, the better the game. Prototype the riskiest idea first, playtest early with real players, and watch, don't explain.</p></div>
+</div>
+</div>
+
+<div class="concept">
+<div>
+<h3>Think with lenses</h3>
+<p>Schell's book is built around more than a hundred "lenses": small sets of questions you hold up to your design. Draw a card and ask its questions about your own game. These are short paraphrases.</p>
+</div>
+<div class="demo">
+<div class="lens" id="lensCard" aria-live="polite"></div>
+<div class="ctrl"><button id="lensNext">Draw another lens</button></div>
+</div>
+</div>
+</div></section>
+
+<!-- ================= OPTIMIZE ================= -->
+<section class="part" id="optimize"><div class="wrap">
+<div class="part-head">
+<div><div class="num">Part 7</div><h2>Diagnose a slow game</h2></div>
+<div><p>The quick reference ends with a diagnostic cheat sheet. Pick the symptom you're seeing and get the techniques that address it, each linked back to its demo above.</p><p class="src">From the <b>Optimization Quick Reference</b>, with Godot 4 names added</p></div>
+</div>
+<div class="diag">
+<div class="opts" id="diagOpts"></div>
+<div class="fix" id="diagFix" aria-live="polite"></div>
+</div>
+
+<div class="concept wide">
+<h3>Technique to Godot 4 cheat sheet</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Technique</th><th>What it saves</th><th>Godot 4 name</th><th>Watch out for</th></tr></thead>
+<tbody id="godotTable"></tbody>
+</table></div>
+</div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+<h3>Where this comes from</h3>
+<p>A distillation of five books from your Game Dev guide folder, rewritten as plain-language domain knowledge. Read the originals for depth.</p>
+<div class="books" style="color:var(--ink)">
+<div class="book"><b>Game Engine Architecture</b><span>Jason Gregory</span></div>
+<div class="book"><b>Game Programming Patterns</b><span>Robert Nystrom</span></div>
+<div class="book"><b>Designing Games</b><span>Tynan Sylvester</span></div>
+<div class="book"><b>The Art of Game Design</b><span>Jesse Schell</span></div>
+<div class="book"><b>Game Optimization Quick Reference</b><span>Rendering, culling and CPU techniques</span></div>
+</div>
+<p>3D models: "Robot Expressive" by Tomás Laulhé (Quaternius), CC0, with modifications by Don McCurdy; "Suzanne" glTF by UX3D, CC0. Rendering with three.js (MIT). LOD levels generated in the page with meshoptimizer (MIT).</p>
+</div></footer>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
